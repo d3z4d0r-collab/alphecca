@@ -10,6 +10,7 @@ Bewusst mit `argparse` aus der Standardbibliothek: keine Abhängigkeit, `--help`
     altair "Wie spät ist es?"    ein Turn, direkt
     altair chat bob  "Hallo"     in einem bestimmten Chat
     altair setup                 Backend einrichten (lokal oder Cloud)
+    altair serve [--offen]       Dashboard im Browser (Chat, Gedächtnis, Status)
     altair doctor [--json]       Diagnose: Plattform, Gedächtnis, Backends
     altair backend list          Backends zeigen
     altair backend test [name]   Erreichbarkeit und Fenster prüfen
@@ -40,7 +41,7 @@ from typing import List, Optional
 from altair import konsole, registry
 
 BEFEHLE = ("chat", "setup", "doctor", "backend", "memory", "chats", "config", "version",
-           "update", "hilfe")
+           "update", "serve", "ui", "hilfe")
 
 
 def _konfig_da() -> bool:
@@ -102,6 +103,14 @@ def cmd_setup(args) -> int:
         elif isinstance(wert, str) and wert:
             weiter += [f"--{name}", wert]
     return setup.main(weiter)
+
+
+def cmd_serve(args) -> int:
+    """Dashboard im Browser — der Windows-Nutzer soll kein Terminal sehen müssen."""
+    from altair import web
+    return web.starten(host=getattr(args, "host", "127.0.0.1"),
+                       port=getattr(args, "port", 8765),
+                       offen=getattr(args, "offen", False))
 
 
 def cmd_doctor(args) -> int:
@@ -465,6 +474,14 @@ def bauen() -> argparse.ArgumentParser:
     cf = unter.add_parser("config", help="Konfiguration")
     cf.add_argument("aktion", nargs="?", choices=["pfad", "zeigen"])
     cf.set_defaults(funktion=cmd_config)
+
+    for name, hilfe in (("serve", "Dashboard im Browser starten"),
+                        ("ui", "dasselbe wie serve")):
+        w = unter.add_parser(name, help=hilfe)
+        w.add_argument("--port", type=int, default=8765)
+        w.add_argument("--host", default="127.0.0.1")
+        w.add_argument("--offen", action="store_true", help="Browser gleich öffnen")
+        w.set_defaults(funktion=cmd_serve)
 
     unter.add_parser("version", help="Version und Plattform").set_defaults(funktion=cmd_version)
     unter.add_parser("update", help="git pull + Tests").set_defaults(funktion=cmd_update)

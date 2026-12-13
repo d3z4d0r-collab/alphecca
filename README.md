@@ -32,7 +32,8 @@ Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
 
 Jeder Turn hat eine Quittung: `[TURN] 1 Aufruf(e) | 322 in / 6 out | 0.00 ct`
 
-Keine Oberfläche (dafür gibt es Open WebUI), kein Modelllader (dafür Ollama), kein Framework.
+Ein eingebautes Dashboard (`altair serve`, ohne Abhängigkeiten), kein Modelllader (dafür
+Ollama), kein Framework.
 Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standardbibliothek.
 
 ## Warum es das gibt
@@ -101,6 +102,27 @@ Verlauf und Bilder landen im Unterordner `.daten`.
 
 Dieselbe Konfiguration für alle drei Wege: `altair setup` schreibt `backends.json`, `altair config
 zeigen` zeigt sie mit maskierten Keys, `altair doctor` sagt, ob das Backend wirklich antwortet.
+
+## Dashboard statt Konsole
+
+```
+altair serve            # http://127.0.0.1:8765
+altair serve --offen    # öffnet den Browser gleich mit
+```
+
+Chat mit Quittung pro Turn, Gedächtnis mit Löschknopf, Backend-Status mit Fenster und Budget —
+alles im Browser, ohne Node, ohne Flask, ohne Build. Der Server ist `http.server` aus der
+Standardbibliothek, das HTML steckt im Modul (deshalb funktioniert es auch in der Exe ohne
+Beidateien).
+
+Zwei Entscheidungen, die du kennen solltest:
+
+- **Er lauscht nur auf `127.0.0.1`** und verlangt ein Zufallstoken, das im ausgelieferten HTML steht.
+  Ein Agent mit Werkzeugen gehört nicht ungefragt ins Netz. `--host 0.0.0.0` geht, warnt aber und
+  verlangt `ALTAIR_WEB_TOKEN`.
+- **Kein Verlaufs-Browser für alles**: das Dashboard zeigt die aktuelle Unterhaltung
+  (`web-xxxxxx`), das Gedächtnis und den Status. Alte Chats liegen weiter in der Datenbank
+  (`altair chats list`) — Absicht, sonst wächst die Oberfläche mit ihren Listen.
 
 ## Loslegen
 

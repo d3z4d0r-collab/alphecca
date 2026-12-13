@@ -112,7 +112,7 @@ def gedaechtnis() -> dict:
     return daten
 
 
-def plattform() -> list:
+def plattform() -> dict:
     """Was ein Nutzer wissen muss, wenn "läuft nicht" kommt: System, Konsole, Ordner."""
     import platform
     try:
