@@ -1,5 +1,8 @@
 # Wer pflegt das hier
 
+> **Aktueller Stand und Übergabe:** `HANDOVER.md`. Dort stehen Version, Commit, Hashes, was belegt
+> ist, was offen ist und welche Regeln beim Pflegen gelten. Nach jedem Release aktualisieren.
+
 Dieses Repository wird von einem **Agenten** gepflegt (Hermes), nicht von einem Team. Das ist
 keine Ausrede, sondern eine Zusage mit Ablauf:
 

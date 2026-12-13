@@ -1,0 +1,82 @@
+# Übergabe: Stand 0.10.3 (2026-12-13)
+
+Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
+Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
+und was als Nächstes dran ist. Nach jeder Änderung, die ein Release erzeugt, gehört der Stand hier
+aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
+
+## Ist-Stand
+
+| | |
+|---|---|
+| Version | **0.10.3** (einzige Release, `Latest`) |
+| Commit / Tag | `a1d671f` / `v0.10.3` |
+| Exe | `altair.exe`, 9.811.291 B, `sha256 65c340d65e299c1ffddb87a3856ac2c5731180ba9d5e75816bc1eb7e10aeee59` |
+| Zip | `altair-0.10.3.zip`, 141.260 B, `sha256 726da0ffee6cd841d815441f9cd08076f777e8b59ae38856137e48e8c961a541` |
+| Tests | **174**, grün auf Python 3.11 und 3.13 (Windows) sowie auf Linux |
+| PyPI | `altair-agent` — Veröffentlichung nicht gemacht, nur Name reserviert geprüft |
+
+## Was in dieser Runde dazukam (0.9.1 → 0.10.3)
+
+1. **0.9.1 — Eingabe im schmalen Fenster sichtbar.** Seitenleiste nahm feste 320 px, bei 613 px
+   Fensterbreite blieben dem Textfeld 77 px. Jetzt `clamp(220px,26vw,320px)`, unter 820 px stapelt
+   die Seite, `min-width:0`/`min-height:0` halten das Feld im Bild.
+2. **0.10.0 — Embedding-Modell auf Knopfdruck.** `altair einbetten` lädt `llama-server` von
+   llama.cpp und ein GGUF von HuggingFace in den Datenordner und betreibt es als abgekoppelten
+   Server. CPU oder GPU (Vulkan), Dashboard-Karte „Vektoren" mit Fortschritt.
+3. **0.10.1 — Gerätewechsel startet wirklich neu.** Vorher hätte `--gpu` bei laufendem CPU-Server
+   nur „gpu" gemeldet.
+4. **0.10.2 — drei Gedächtnislücken.** Umstandswort zwischen Verb und „gern" blockierte die
+   Erkennung; Vektoren anderer Dimension wurden stillschweigend verglichen; `nachruestern` erneuerte
+   veraltete Vektoren nicht.
+5. **0.10.3 — derselbe Fakt lag dreifach drin** (Modell-Werkzeug + Mustererkennung, nie wortgleich).
+   Jetzt Doppelschutz über Wortüberdeckung ≥ 75 % des kürzeren Textes.
+
+## Belegte Messwerte (nicht schätzen, nachmessen)
+
+- **Embedding-Tempo, gleiches Modell (`qwen3-0.6b`, 1024 Dim.), gleiche 4 Texte:**
+  Vulkan-Build `-ngl 99` **46 ms**, CPU-Build `-ngl 0` **223 ms** (RX 6700 XT, Windows).
+  Nachweis zusätzlich über die Prozess-DLLs: `ggml-vulkan.dll` + `vulkan-1.dll` gegen `ggml-cpu-haswell.dll`.
+  llama-server schreibt **keine** Geräteliste ins Log — die Messung ist der Beleg.
+- **Deutsch-Trennung:** „Wann kann ich den Mietvertrag kündigen?" → Treffer 0,67–0,73;
+  Kaffee-Satz 0,13. Mit `bge-small` (englisch, 384 Dim.) 0,596 gegen 0,525 — für Deutsch untauglich.
+- **Download unterwegs:** llama.cpp CPU 25,7 MB, Vulkan 39,0 MB, `qwen3-0.6b` Q8 639 MB (55 s),
+  `bge-small` Q8 36,8 MB.
+- **Gedächtnis-Prüfstand:** 20 Einzelprüfungen in eigenem `ALTAIR_HOME` gegen laufenden
+  Embedding-Server — Erkennung, Bereiche (global/Chat), Hybrid-Abruf, Deckel 600, Nachrüsten,
+  Löschen (Notiz **und** Vektor), neuer Prozess findet alles wieder.
+
+## Offen (ehrlich, mit Grund)
+
+- **ComfyUI ist nur gegen einen nachgebauten Server getestet.** Auf dem Rig des Eigentümers läuft
+  keine ComfyUI; ein echter Render ist nicht belegt. Nicht als „geht" verkaufen.
+- **Telegram-Bridge lief nie mit einem echten Bot-Token.** Ein Token = ein Poller; ein Test läuft in
+  einem eigenen Chat, nie im privaten DM des Eigentümers.
+- **PyPI-Veröffentlichung** (`altair-agent`) ist nicht gemacht.
+- **PyInstaller-Exe meldet gelegentlich `Failed to remove temporary directory`** beim Beenden,
+  wenn ein abgekoppelter Server gestartet wurde. Kosmetisch: das Verzeichnis ist Sekunden später
+  löschbar, kein Datenverlust. Nicht als Bug verkaufen, aber auch nicht verschweigen.
+- **12B-Modell auf 12 GB VRAM** wurde nie gefahren — der Pitch nennt es als Zielgruppe, nicht als Messung.
+
+## Regeln, die beim Pflegen gelten (aus Erfahrung, nicht aus Vorsicht)
+
+- **Vor jedem Release:** `env -u ALTAIR_HOME -u ALTAIR_BACKENDS -u ALTAIR_DB python -m unittest
+  discover -s altair/tests -t .` — ein im Shell exportiertes `ALTAIR_BACKENDS` lässt `test_bilder`
+  mit „Backend 'tot' steht nicht in backends.json" scheitern. Das sieht nach Codefehler aus, ist
+  ein Umgebungsleck.
+- **Kein Force-Push, kein Tag-Verschieben.** Was nach dem Veröffentlichen noch geändert wird, ist
+  eine neue Patch-Version; kaputte Releases mit `gh release delete <tag> --yes --cleanup-tag` weg.
+- **Release-Notizen nur per `--notes-file`** (Backticks in `--notes "…"` führen Shell-Kommandos aus).
+- **Assets nach dem Upload herunterladen und `sha256sum` gegen den lokalen Build prüfen.**
+- **Nichts Privates ins Paket:** keine LAN-IP, keine absoluten Benutzerpfade, keine Keys,
+  keine Datenbank. `python -m altair.paket` prüft das und bricht bei Fund ab.
+- **Kein Modell mitliefern.** Nutzer bringen ihr Backend mit; das Embedding-Modell lädt erst auf
+  Wunsch. Marktversprechen: klein, prüfbar, kein Fremdkonto.
+- **Zahlen im Marketing nicht hartkodieren**, wenn sie vom Build abhängen (Zip-Größe ändert sich
+  mit jedem README-Edit).
+
+## Nächster sinnvoller Schritt
+
+Ein Issue mit einem echten Nutzerbericht ist mehr wert als ein neues Feature. Ohne Meldung:
+`altair doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
+Tester hängen bleiben — dort zuerst nachschärfen.
