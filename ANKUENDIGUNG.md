@@ -1,14 +1,14 @@
 # Ankündigung — was dotore ist, womit es punktet, was es nicht ist
 
-Alles hier ist belegbar. Die Zahlen stammen aus dem Repository (73 Tests, 2 100 Zeilen Quellcode,
-61 KB Zip, 16 Module) und aus echten Läufen gegen ein Gemma-Backend auf zwei RX 6700 XT.
+Alles hier ist belegbar. Die Zahlen stammen aus dem Repository (73 Tests, ~2 100 Zeilen Quellcode,
+63 KB Zip aus 35 Dateien, 16 Module) und aus echten Läufen gegen ein Gemma-Backend auf zwei RX 6700 XT.
 
 ---
 
 ## In einem Satz
 
-> **Ein Agent in 61 KB, der kein Modell mitbringt — er nimmt dein Backend, rechnet mit dessen
-> Kontextfenster und sagt, was er nicht kann.**
+> **Ein Agent in rund 60 KB, der kein Modell mitbringt — er nimmt dein Backend, rechnet mit
+> dessen Kontextfenster und sagt, was er nicht kann.**
 
 ## Womit es punktet (und warum das für Leute zählt, die schon ein Modell fahren)
 
@@ -64,7 +64,7 @@ Zeit als eine, die sie versteckt.
 ## GitHub-Beschreibung (eine Zeile, für das Feld „Description")
 
 ```
-Ein Agent in 61 KB, der kein Modell mitbringt: nimmt dein Backend (llama.cpp, Ollama, LM Studio, OpenRouter), rechnet mit dessen Kontextfenster und sagt, was er nicht kann.
+Ein Agent in rund 60 KB, der kein Modell mitbringt: nimmt dein Backend (llama.cpp, Ollama, LM Studio, OpenRouter), rechnet mit dessen Kontextfenster und sagt, was er nicht kann.
 ```
 
 ## GitHub-Topics
@@ -78,7 +78,7 @@ no-dependencies  comfyui  self-hosted  german
 
 ## Ankündigungstext, lang (Telegram/Discord/Forum)
 
-> **dotore — ein Agent in 61 KB, der kein Modell mitbringt**
+> **dotore — ein Agent in rund 60 KB, der kein Modell mitbringt**
 >
 > Ich habe einen Agenten gebaut, der absichtlich winzig ist: 2 100 Zeilen Python, nur
 > Standardbibliothek, kein pip, kein Docker. Er bringt kein Modell mit, sondern nimmt dein
@@ -110,7 +110,7 @@ no-dependencies  comfyui  self-hosted  german
 
 ## Ankündigungstext, kurz (X/Mastodon/Chat)
 
-> dotore: Agent in 61 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/OpenRouter,
+> dotore: Agent in rund 60 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/OpenRouter,
 > staffelt Werkzeuge und Gedächtnis nach dem, was dein Fenster trägt (8k → 3 Tools, 4 Turns), und
 > sagt Nein statt zu erfinden (Bildwunsch ohne ComfyUI = 0 Tokens, eine Erklärung). Nur
 > Standardbibliothek, 73 Tests, Linux + Windows. Testet es mit euren kleinen Modellen: <link>
