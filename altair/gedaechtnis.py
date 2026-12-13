@@ -115,6 +115,21 @@ def _tabelle(conn: sqlite3.Connection) -> None:
     conn.execute("create index if not exists idx_notizen_chat on notizen(chat_id, id)")
 
 
+def _enthaelt_aehnliches(text: str, andere: str) -> bool:
+    """Steckt eine der beiden Aussagen in der anderen?
+
+    Nötig, weil derselbe Fakt auf zwei Wegen hereinkommt: als Werkzeugaufruf des Modells
+    („Trinkt morgens gern Kaffee mit Milch.") und als Mustertreffer („Essen/Trinken: ich trinke
+    morgens gern Kaffee mit Milch"). Wortgleich sind die nie — der Inhalt ist derselbe.
+    Gemessen am kleineren Wortvorrat, damit die längere Formulierung nicht alles schluckt.
+    """
+    wa, wb = _woerter(text), _woerter(andere)
+    if not wa or not wb:
+        return False
+    gemeinsam = len(wa & wb) / min(len(wa), len(wb))
+    return gemeinsam >= 0.75
+
+
 def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "chat",
             einbetter: Optional[Dict[str, Any]] = None) -> bool:
     """Notiz speichern (nicht doppelt) — und gleich einbetten, wenn ein Endpunkt da ist."""
@@ -126,6 +141,12 @@ def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "c
         "limit 1", (text[:500], bereich, chat_id)).fetchone()
     if bereits:
         return False
+    # Sinngemäße Doppel: derselbe Fakt in anderer Formulierung kostet bei jedem Turn Tokens.
+    for (anderer,) in conn.execute(
+            "select text from notizen where chat_id=? or bereich='global' order by id desc limit 200",
+            (chat_id,)):
+        if _enthaelt_aehnliches(text, anderer):
+            return False
     jetzt = time.time()
     cur = conn.execute("insert into notizen (chat_id, text, ts, bereich) values (?,?,?,?)",
                        (chat_id, text[:500], jetzt, bereich))

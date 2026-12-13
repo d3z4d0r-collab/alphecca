@@ -111,6 +111,32 @@ class SpeicherTest(unittest.TestCase):
         self.assertEqual(block, "", "ohne Bezug darf nichts mitgeschickt werden")
 
 
+class DoppelSchutzTest(unittest.TestCase):
+    def _conn(self):
+        verbindung = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(verbindung)
+        vektoren._tabelle(verbindung)
+        return verbindung
+
+    def test_gleicher_fakt_anders_formuliert_wird_nicht_doppelt_gespeichert(self):
+        c = self._conn()
+        self.assertTrue(gedaechtnis.ablegen(c, "Trinkt morgens gern Kaffee mit Milch.", "c1"))
+        self.assertFalse(gedaechtnis.ablegen(
+            c, "Essen/Trinken: ich trinke morgens gern Kaffee mit Milch", "c1"))
+        self.assertEqual(c.execute("select count(*) from notizen").fetchone()[0], 1)
+
+    def test_verschiedene_fakten_bleiben_beide(self):
+        c = self._conn()
+        self.assertTrue(gedaechtnis.ablegen(c, "Ich trinke morgens gern Kaffee.", "c1"))
+        self.assertTrue(gedaechtnis.ablegen(c, "Ich trinke abends gern Tee.", "c1"))
+        self.assertEqual(c.execute("select count(*) from notizen").fetchone()[0], 2)
+
+    def test_gleicher_text_wird_auch_weiter_abgefangen(self):
+        c = self._conn()
+        self.assertTrue(gedaechtnis.ablegen(c, "Mein Hund heißt Bello.", "c1"))
+        self.assertFalse(gedaechtnis.ablegen(c, "Mein Hund heißt Bello.", "c1"))
+
+
 class ErkennungTest(unittest.TestCase):
     def test_umstandswort_zwischen_verb_und_gern(self):
         """„ich trinke morgens gern Kaffee" fiel durch, weil das Muster das gern direkt hinter dem Verb wollte."""
