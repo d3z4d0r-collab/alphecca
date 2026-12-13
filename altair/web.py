@@ -137,6 +137,14 @@ SEITE = """<!doctype html>
                border-radius:10px;width:56px;font-size:18px;cursor:pointer}
   button.mikro.aufnahme{border-color:var(--fehler);color:var(--fehler)}
   button.mikro:disabled{opacity:.4;cursor:not-allowed}
+  .karte label.feld{display:block;font-size:10.5px;color:var(--leise);margin:7px 0 2px}
+  .karte label.feld select{width:100%;margin-top:2px;background:var(--panel);color:var(--text);
+    border:1px solid var(--rand);border-radius:6px;padding:5px 7px;font:inherit;font-size:11.5px}
+  .vek-knoepfe{display:flex;gap:6px;margin-top:9px}
+  .vek-knoepfe button{flex:1;background:none;border:1px solid var(--rand);color:var(--text);
+    border-radius:6px;padding:6px 4px;font:inherit;font-size:11px;cursor:pointer}
+  .vek-knoepfe button:hover{border-color:var(--leise)}
+  .vek-knoepfe button:disabled{opacity:.45;cursor:default}
   #einst-form label{display:block;font-size:10.5px;color:var(--leise);margin:7px 0 2px}
   #einst-form input,#einst-form select{width:100%;box-sizing:border-box;background:var(--panel);
     color:var(--text);border:1px solid var(--rand);border-radius:6px;padding:5px 7px;
@@ -169,6 +177,22 @@ SEITE = """<!doctype html>
     <div class="sprache-zeile"><span class="punkt" id="tts-punkt"></span>TTS (Ausgabe)</div>
     <div class="wert" id="sprache-text">—</div>
     <pre class="hinweis" id="sprache-hinweis" style="display:none"></pre>
+  </div>
+
+  <div class="karte">
+    <h2>Vektoren</h2>
+    <div class="sprache-zeile"><span class="punkt" id="vek-punkt"></span>Embedding</div>
+    <div class="wert" id="vek-stand">—</div>
+    <label class="feld">Modell<select id="vek-modell"></select></label>
+    <label class="feld">Gerät<select id="vek-geraet">
+      <option value="cpu">CPU (läuft überall)</option>
+      <option value="gpu">GPU über Vulkan</option>
+    </select></label>
+    <div class="vek-knoepfe">
+      <button type="button" id="vek-start">Laden &amp; starten</button>
+      <button type="button" id="vek-stop">Stoppen</button>
+    </div>
+    <div class="wert" id="vek-meldung"></div>
   </div>
 
   <div class="karte">
@@ -548,10 +572,70 @@ document.getElementById("e-speichern").onclick = async () => {
   } catch (f) { MELDUNG.textContent = f.message; }
 };
 
+// ---- Vektoren -------------------------------------------------------------------------
+const VEK = {stand: null, job: {laeuft: false, text: "", fehler: ""}};
+
+function vekZeichnen(d) {
+  VEK.stand = d.stand || {}; VEK.job = d.job || {};
+  const s = VEK.stand, server = s.server || {};
+  const punkt = document.getElementById("vek-punkt");
+  if (punkt) { punkt.className = "punkt " + (s.laeuft ? "an" : ""); }
+  const modellFeld = document.getElementById("vek-modell");
+  if (modellFeld && !modellFeld.options.length) {
+    (d.modelle || []).forEach(m => {
+      const o = document.createElement("option");
+      o.value = m.key; o.textContent = m.titel + " (" + m.mb + " MB)";
+      if (m.key === d.standard) { o.selected = true; }
+      modellFeld.appendChild(o);
+    });
+  }
+  const teile = [];
+  if (s.laeuft) {
+    teile.push("läuft: " + server.geraet.toUpperCase() + " · " + server.dim + " Dim. · Port " + server.port);
+    teile.push(server.modell_key + " · seit " + server.start);
+    document.getElementById("vek-geraet").value = server.geraet;
+  } else if (s.installiert && s.installiert.length) {
+    teile.push("nicht gestartet — Modell liegt bereit");
+    teile.push(s.installiert.map(m => m.key + " " + m.mb + " MB").join(", "));
+  } else {
+    teile.push("kein Modell geladen");
+    teile.push("Laden holt llama.cpp + GGUF in den Datenordner");
+  }
+  if (VEK.job.laeuft) { teile.push("⏳ " + (VEK.job.text || "läuft …")); }
+  else if (VEK.job.fehler) { teile.push("Fehler: " + VEK.job.fehler); }
+  document.getElementById("vek-stand").innerHTML = zeilen(teile);
+  document.getElementById("vek-meldung").textContent = VEK.job.laeuft ? "" : (VEK.job.text || "");
+  document.getElementById("vek-start").disabled = !!VEK.job.laeuft;
+  document.getElementById("vek-stop").disabled = !!VEK.job.laeuft || !s.laeuft;
+  if (VEK.job.laeuft) { setTimeout(vekLaden, 1500); }
+}
+
+async function vekLaden() {
+  try { vekZeichnen(await api("/api/vektoren")); }
+  catch (e) { document.getElementById("vek-stand").textContent = e.message; }
+}
+
+document.getElementById("vek-start").onclick = async () => {
+  const koerper = {aktion: "starten", modell: document.getElementById("vek-modell").value,
+                   geraet: document.getElementById("vek-geraet").value};
+  VEK.job = {laeuft: true, text: "starte …", fehler: ""};
+  vekZeichnen({stand: VEK.stand, job: VEK.job, modelle: [], standard: ""});
+  try { await api("/api/vektoren", {method: "POST", body: JSON.stringify(koerper)}); }
+  catch (e) { VEK.job = {laeuft: false, text: "", fehler: e.message}; }
+  setTimeout(vekLaden, 800);
+};
+
+document.getElementById("vek-stop").onclick = async () => {
+  try { await api("/api/vektoren", {method: "POST", body: JSON.stringify({aktion: "stoppen"})}); }
+  catch (e) { document.getElementById("vek-meldung").textContent = e.message; }
+  setTimeout(vekLaden, 600);
+};
+
 // Zweimal: einmal sofort, einmal wenn die Seite fertig ist. Ein einzelner Aufruf kann
 // verschluckt werden, wenn der Browser die Seite noch zusammensetzt — dann steht „lade Status …".
 status();
-window.addEventListener("load", () => { status(); EINGABE.focus(); });
+vekLaden();
+window.addEventListener("load", () => { status(); vekLaden(); EINGABE.focus(); });
 EINGABE.focus();
 </script>
 </body>
@@ -839,6 +923,74 @@ def _status(schnell: bool = False) -> dict:
     if not eingerichtet:
         daten["frage"] = ERSTE_FRAGE       # erste Nachricht im Chat ist die Frage
     return daten
+
+
+# ---------------------------------------------------------------------------------------------
+# Vektoren: Embedding-Modell lokal laden (CPU oder GPU) und als Server betreiben
+# ---------------------------------------------------------------------------------------------
+_EMB_JOE: Dict[str, Any] = {"laeuft": False, "text": "", "fehler": ""}
+
+
+def vektoren_stand() -> Dict[str, Any]:
+    from altair import einbetten
+    return {
+        "stand": einbetten.stand(),
+        "job": dict(_EMB_JOE),
+        "modelle": [{"key": key, "titel": wert["titel"], "mb": wert["mb"], "dim": wert["dim"],
+                     "sprachen": wert["sprachen"]} for key, wert in einbetten.MODELLE.items()],
+        "standard": einbetten.STANDARD_MODELL,
+        "ordner": str(einbetten.ordner()),
+    }
+
+
+def vektoren_start(modell: str, geraet: str) -> Tuple[bool, str]:
+    """Im Hintergrund laden/starten — 639 MB dürfen keinen HTTP-Request blockieren."""
+    if _EMB_JOE["laeuft"]:
+        return False, "es läuft schon eine Einrichtung"
+    _EMB_JOE.update({"laeuft": True, "text": "starte …", "fehler": ""})
+
+    def arbeit() -> None:
+        from altair import einbetten, pfade, registry
+        try:
+            def fortschritt(was: str, geholt: int, gesamt: int) -> None:
+                _EMB_JOE["text"] = (f"{was}: {geholt / 1e6:.0f} / {gesamt / 1e6:.0f} MB"
+                                    if gesamt else was)
+
+            info = einbetten.starten(modell, geraet, fortschritt=fortschritt)
+            ziel = pfade.config_pfad()
+            daten: Dict[str, Any] = {}
+            if ziel.exists():
+                try:
+                    daten = json.loads(ziel.read_text(encoding="utf-8")) or {}
+                except (ValueError, OSError):
+                    daten = {}
+            daten["einbetten"] = {"art": "lokal", "modell": info["modell_key"],
+                                  "geraet": info["geraet"], "port": info["port"]}
+            registry.schreiben(daten)
+            _EMB_JOE["text"] = f"läuft: {info['url']} · {info['dim']} Dim. · {info['geraet'].upper()}"
+        except Exception as exc:                                        # noqa: BLE001
+            _EMB_JOE["fehler"] = f"{exc.__class__.__name__}: {exc}"
+            _EMB_JOE["text"] = "abgebrochen"
+        finally:
+            _EMB_JOE["laeuft"] = False
+
+    threading.Thread(target=arbeit, daemon=True).start()
+    return True, "läuft im Hintergrund — der Fortschritt steht in der Karte"
+
+
+def vektoren_stoppen() -> Tuple[bool, str]:
+    from altair import einbetten, pfade, registry
+    beendet = einbetten.stoppen()
+    ziel = pfade.config_pfad()
+    if ziel.exists():
+        try:
+            daten = json.loads(ziel.read_text(encoding="utf-8")) or {}
+            if (daten.get("einbetten") or {}).get("art") == "lokal":
+                daten.pop("einbetten", None)
+                registry.schreiben(daten)
+        except (ValueError, OSError):
+            pass
+    return True, "gestoppt" if beendet else "er lief nicht"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1299,6 +1451,12 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/dateien":
             self._json({"dateien": _dateien()})
             return
+        if pfad == "/api/vektoren":
+            try:
+                self._json(vektoren_stand())
+            except Exception as exc:                                 # noqa: BLE001
+                self._fehler(f"Vektoren nicht lesbar: {exc}", 500)
+            return
         if pfad == "/api/einstellungen":
             try:
                 self._json(einstellungen_lesen())
@@ -1339,6 +1497,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if pfad == "/api/tts":
             self._tts(self._rumpf())
+            return
+        if pfad == "/api/vektoren":
+            daten = self._rumpf()
+            aktion = str(daten.get("aktion") or "starten").lower()
+            if aktion == "stoppen":
+                ok, meldung = vektoren_stoppen()
+            else:
+                ok, meldung = vektoren_start(str(daten.get("modell") or ""),
+                                             str(daten.get("geraet") or "cpu"))
+            self._json({"ok": ok, "meldung": meldung, "stand": vektoren_stand()})
             return
         if pfad == "/api/einstellungen":
             daten = self._rumpf()

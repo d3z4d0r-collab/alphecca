@@ -73,7 +73,16 @@ def einbetten_block() -> Dict[str, Any]:
     except RegistryFehler:
         return {}
     block = daten.get("einbetten")
-    return block if isinstance(block, dict) else {}
+    block = block if isinstance(block, dict) else {}
+    if (block.get("art") or "").lower() == "lokal":
+        # Lokal verwalteter Server: die Adresse steht in modelle/server.json, nicht in der Konfiguration.
+        from altair import einbetten
+        stand = einbetten.lokaler_stand()
+        if stand.get("basis"):
+            # Schlüssel wie überall im Block: base_url/model
+            block = dict(block, base_url=stand["basis"], model=stand.get("modell") or "",
+                         dim=stand.get("dim") or "")
+    return block
 
 
 def schreiben(daten: Dict[str, Any], pfad: Optional[Path] = None) -> Path:

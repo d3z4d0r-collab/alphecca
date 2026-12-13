@@ -113,6 +113,38 @@ altair serve --offen    # öffnet den Browser gleich mit
 Ohne Tippen: im Zip liegt `Dashboard.cmd` (Windows) bzw. `dashboard.sh` (Linux) — Doppelklick,
 Browser geht auf, fertig.
 
+### Vektoren: Embedding-Modell auf Knopfdruck
+
+Für semantisches Gedächtnis braucht altair ein Embedding-Modell. Es wird **nicht mitgeliefert** —
+es kommt auf Wunsch in den Datenordner, und läuft wahlweise auf der CPU oder über Vulkan auf der
+Grafikkarte:
+
+```
+altair einbetten                 # lädt und startet (Standard: Qwen3-Embedding, CPU)
+altair einbetten --gpu           # über Vulkan auf die GPU
+altair einbetten --modell bge-small   # klein: 37 MB statt 639 MB
+altair einbetten --status
+altair einbetten --stop
+```
+
+Im Dashboard steht dieselbe Wahl als Karte **Vektoren** (Modell, Gerät, Laden & starten) mit
+Fortschritt in MB.
+
+| Modell | Größe | Dimensionen | Sprachen | gemessen auf CPU |
+|---|---|---|---|---|
+| `qwen3-0.6b` (Standard) | 639 MB | 1024 | mehrsprachig, auch deutsch | ~60 ms pro Text |
+| `bge-small` | 37 MB | 384 | englisch | ~7 ms pro Text |
+
+Was dabei geladen wird: `llama-server` von llama.cpp (25,7 MB CPU / 39 MB Vulkan, neueste Release
+mit passendem Asset — die „latest"-Release ist nur ein Zeiger und hat keine Binaries) und die
+GGUF-Datei von HuggingFace. Beides landet in `<Datenordner>/modelle/`, nichts im Programmordner.
+Der Server wird **abgekoppelt** gestartet, damit er weiterläuft, wenn `altair einbetten` fertig ist.
+
+Gemessen mit `qwen3-0.6b` auf CPU: „Wann kann ich den Mietvertrag kündigen?" → Treffer auf den
+Satz „Der Mietvertrag hat eine Kündigungsfrist von drei Monaten." mit **0,729** (Trefferquote
+gegen „Ich trinke morgens Kaffee" lag bei 0,13). Mit `bge-small` (englisch) trennt das bei
+deutschen Texten kaum — 0,596 gegen 0,525. Deshalb ist mehrsprachig der Standard.
+
 ### Erststart: die Frage steht im Chat
 
 Ohne Backend ist die erste Nachricht im Dashboard die Frage — und die Antwort wird **direkt im Chat

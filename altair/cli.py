@@ -17,6 +17,9 @@ Bewusst mit `argparse` aus der Standardbibliothek: keine Abhängigkeit, `--help`
     altair backend add …         Backend hinzufügen (wie im Assistenten)
     altair backend default NAME  Standard-Backend setzen
     altair backend remove NAME   Backend entfernen
+    altair einbetten [--gpu]     Embedding-Modell laden und starten (CPU oder GPU)
+    altair einbetten --stop      Embedding-Server beenden
+
     altair memory list [-c id]   Was es sich gemerkt hat
     altair memory search "…"     Was es zu einer Frage findet (Hybrid, mit Werten)
     altair memory add "…"        Fakt von Hand hinzufügen (--global)
@@ -35,13 +38,14 @@ import argparse
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import List, Optional
 
 from altair import konsole, registry
 
 BEFEHLE = ("chat", "setup", "doctor", "backend", "memory", "chats", "config", "version",
-           "update", "serve", "ui", "hilfe")
+           "update", "serve", "ui", "einbetten", "hilfe")
 
 
 def _konfig_da() -> bool:
@@ -52,6 +56,11 @@ def _konfig_da() -> bool:
 def _chat(alias: Optional[str] = None):
     from altair.chat import Chat
     return Chat(alias)
+
+
+def _modell_namen():
+    from altair import einbetten
+    return list(einbetten.MODELLE)
 
 
 def _db():
@@ -376,6 +385,88 @@ def cmd_config(args) -> int:
     return 2
 
 
+def cmd_einbetten(args) -> int:
+    """Embedding-Modell holen und als lokalen Server starten — CPU oder GPU (Vulkan)."""
+    from altair import einbetten, pfade, registry
+
+    if getattr(args, "stop", False):
+        beendet = einbetten.stoppen()
+        print("[OK] Embedding-Server gestoppt" if beendet else "[--] er lief nicht")
+        return 0
+
+    stand = einbetten.stand()
+    if getattr(args, "status", False) or (stand.get("laeuft") and not getattr(args, "neu", False)):
+        print("Embedding-Server:")
+        server = stand.get("server") or {}
+        if stand.get("laeuft"):
+            print(f"  [OK] läuft auf Port {server.get('port')} · {server.get('geraet')} · "
+                  f"{server.get('dim')} Dim. · {server.get('start')}")
+            print(f"       {server.get('url')}")
+        else:
+            print("  [--] läuft nicht")
+        print("Modelle im Datenordner:")
+        if stand["installiert"]:
+            for eintrag in stand["installiert"]:
+                print(f"  {eintrag['key']:16} {eintrag['mb']:7.1f} MB · {eintrag['dim']} Dim. · "
+                      f"{eintrag['sprachen']}")
+        else:
+            print("  keine — 'altair einbetten' lädt eine")
+        print(f"\nOrdner: {einbetten.ordner()}")
+        if getattr(args, "status", False):
+            return 0
+
+    modell = getattr(args, "modell", None) or einbetten.STANDARD_MODELL
+    geraet = "gpu" if getattr(args, "gpu", False) else "cpu"
+    eintrag = einbetten.MODELLE.get(modell, {})
+    if eintrag:
+        print(f"[..] {eintrag['titel']}")
+        print(f"[..] Gerät: {geraet.upper()}"
+              + ("" if geraet == "cpu" else " (Vulkan — braucht einen Grafiktreiber mit Vulkan)"))
+    letzte = {"": 0}
+
+    def fortschritt(was: str, geholt: int, gesamt: int) -> None:
+        if not gesamt:
+            return
+        if geholt == gesamt or geholt - letzte.get(was, 0) > 25_000_000:
+            letzte[was] = geholt
+            print(f"     {was}: {geholt / 1e6:6.1f} / {gesamt / 1e6:.0f} MB", flush=True)
+
+    try:
+        info = einbetten.starten(modell, geraet, fortschritt=fortschritt)
+    except einbetten.EinbettFehler as exc:
+        print(f"[FEHLER] {exc}")
+        return 1
+    print(f"\n[OK] Embedding-Server läuft: {info['url']} · {info['dim']} Dim. · {info['geraet']}")
+
+    # In backends.json eintragen, damit Gedächtnis und Dashboard ihn benutzen.
+    ziel = pfade.config_pfad()
+    daten = {}
+    if ziel.exists():
+        try:
+            daten = json.loads(ziel.read_text(encoding="utf-8")) or {}
+        except (ValueError, OSError):
+            daten = {}
+    daten["einbetten"] = {"art": "lokal", "modell": info["modell_key"], "geraet": geraet,
+                          "port": info["port"]}
+    registry.schreiben(daten)
+
+    proben = ["Die Kündigungsfrist beträgt drei Monate.", "Ich trinke morgens Kaffee."]
+    vektoren = None
+    t0 = time.time()
+    try:
+        from altair import vektoren as vek
+        vektoren = vek.einbetten(proben, info["url"], info["modell_key"])
+    except Exception:                                                     # noqa: BLE001
+        vektoren = None
+    if vektoren:
+        print(f"[OK] Probe: {len(vektoren[0])} Dimensionen in {1000 * (time.time() - t0):.0f} ms")
+        print(f"     eingetragen in {ziel.name} — Gedächtnis sucht jetzt semantisch.")
+    else:
+        print("[WARN] Server läuft, aber die Probe kam nicht zurück — 'altair doctor' prüfen.")
+        return 1
+    return 0
+
+
 def cmd_version(args) -> int:
     import platform
     from altair import __version__, pfade
@@ -482,6 +573,14 @@ def bauen() -> argparse.ArgumentParser:
         w.add_argument("--host", default="127.0.0.1")
         w.add_argument("--offen", action="store_true", help="Browser gleich öffnen")
         w.set_defaults(funktion=cmd_serve)
+
+    eb = unter.add_parser("einbetten", help="Embedding-Modell laden und starten (CPU oder GPU)")
+    eb.add_argument("--modell", choices=sorted(_modell_namen()), help="welches Modell")
+    eb.add_argument("--gpu", action="store_true", help="über Vulkan auf die Grafikkarte")
+    eb.add_argument("--stop", action="store_true", help="Server beenden")
+    eb.add_argument("--status", action="store_true", help="nur zeigen, was da ist")
+    eb.add_argument("--neu", action="store_true", help="auch wenn schon einer läuft")
+    eb.set_defaults(funktion=cmd_einbetten)
 
     unter.add_parser("version", help="Version und Plattform").set_defaults(funktion=cmd_version)
     unter.add_parser("update", help="git pull + Tests").set_defaults(funktion=cmd_update)
