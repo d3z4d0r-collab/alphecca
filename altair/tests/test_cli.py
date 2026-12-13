@@ -47,6 +47,17 @@ class CliTest(unittest.TestCase):
     def test_version(self):
         self.assertEqual(cli.main(["version"]), 0)
 
+    def test_doctor_prueft_nicht_sich_selbst(self):
+        """Regression: 'altair doctor' hielt 'doctor' für einen Backend-Namen."""
+        import contextlib
+        import io
+        puffer = io.StringIO()
+        with contextlib.redirect_stdout(puffer):
+            self.assertEqual(cli.main(["doctor"]), 0)
+        ausgabe = puffer.getvalue()
+        self.assertIn("geprüft", ausgabe)
+        self.assertNotIn("Backend 'doctor'", ausgabe)
+
     # ------------------------------------------------------------------ Backends
     def test_backend_list(self):
         self.assertEqual(cli.main(["backend", "list"]), 0)

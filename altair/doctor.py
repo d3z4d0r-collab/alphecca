@@ -64,7 +64,10 @@ def bericht(alias: str, tier: str) -> dict:
 
 
 def drucken(d: dict) -> None:
-    print(f"\n=== {d['alias']} — {d['base_url']}")
+    print(f"\n=== {d['alias']} — {d.get('base_url', '?')}")
+    if d.get("fehler") and "steht nicht in" in str(d["fehler"]):
+        print(f"  {d['fehler']}")
+        return
     if not d.get("erreichbar"):
         print(f"  nicht erreichbar: {d.get('fehler')}")
         print("  -> lokal: läuft der Server? Cloud: URL und Key gesetzt?")

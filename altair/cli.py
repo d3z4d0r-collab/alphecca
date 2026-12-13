@@ -105,17 +105,19 @@ def cmd_setup(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from altair import doctor
-    werte = sys.argv[2:] if args.json else []
-    if args.json:
-        werte = ["--json"]
-    return doctor.main() if not werte else _doctor_mit(werte)
+    """doctor.main() liest sys.argv — dort darf NICHT "doctor" stehen.
+
+    Erster Versuch: sys.argv = [prog, "doctor"] gesetzt. Ergebnis: die Ausgabe meldete
+    "Backend 'doctor' steht nicht in backends.json", weil doctor.main jedes Argument ohne
+    Bindestrich als Backend-Alias nimmt.
+    """
+    return _doctor_mit(["--json"] if args.json else [])
 
 
 def _doctor_mit(werte: List[str]) -> int:
     """doctor.main liest sys.argv — hier kontrolliert setzen statt zu duplizieren."""
     alt = sys.argv
-    sys.argv = [alt[0], "doctor"] + werte
+    sys.argv = [alt[0]] + list(werte)
     try:
         from altair import doctor
         return doctor.main()
