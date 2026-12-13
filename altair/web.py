@@ -9,11 +9,14 @@ Dateien und Sprache bringen keine Modelle mit. Beides zeigt einen Platzhalter mi
 Eintrag, der in backends.json gehört — Whisper und TTS sind Endpunkte des Nutzers, nicht von
 altair.
 
-Sicherheit: bindet standardmäßig nur an 127.0.0.1 und verlangt ein Zufallstoken, das im
-ausgelieferten HTML steht. Ein Agent mit Werkzeugen gehört nicht ungefragt ins LAN.
+Sicherheit: bindet standardmäßig nur an 127.0.0.1 und verlangt ein Zufallstoken. Solange der
+Server nur lokal läuft, steht das Token im HTML — der Browser braucht es, um sich selbst zu
+authentifizieren. Ist er an eine fremde Adresse gebunden, wird die Seite erst nach Eingabe des
+Tokens ausgeliefert (sonst könnte jeder im LAN sie lesen und hätte damit Vollzugriff).
 """
 from __future__ import annotations
 
+import hmac
 import json
 import mimetypes
 import os
@@ -26,7 +29,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 STANDARD_PORT = 8765
 MAX_DATEI_BYTES = 2 * 1024 * 1024          # ein Textdokument, kein Datenberg
@@ -641,6 +644,75 @@ EINGABE.focus();
 </body>
 </html>
 """
+
+# Ausgeliefert statt SEITE, wenn der Server im LAN hängt und das Token fehlt. Enthält bewusst
+# kein Geheimnis: erst der richtige Token setzt ein Cookie, dann kommt die echte Seite.
+ANMELDE = """<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>altair — anmelden</title>
+<style>
+  :root{--bg:#0d1117; --panel:#151b23; --rand:#232c38; --text:#e6edf3; --leise:#8b949e;
+        --akzent:#7ee787; --fehler:#f85149}
+  *{box-sizing:border-box}
+  body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
+       background:var(--bg);color:var(--text);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+  form{width:min(360px,88vw);background:var(--panel);border:1px solid var(--rand);
+       border-radius:12px;padding:22px}
+  h1{font-size:17px;margin:0 0 4px;letter-spacing:.4px}
+  p{color:var(--leise);font-size:12.5px;margin:0 0 14px}
+  input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--rand);
+        border-radius:8px;padding:10px 12px;font:inherit}
+  input:focus{outline:1px solid var(--akzent)}
+  button{margin-top:10px;width:100%;background:var(--akzent);color:#0b1017;border:0;
+         border-radius:8px;padding:10px;font:inherit;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  #fehler{color:var(--fehler);font-size:12.5px;margin-top:8px;min-height:1.2em}
+  code{font-family:ui-monospace,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>altair</h1>
+  <p>Dieses Dashboard hängt im Netz. Das Token steht in der Konsole, in der
+     <code>altair serve</code> läuft (oder in <code>ALTAIR_WEB_TOKEN</code>).</p>
+  <input id="token" type="password" autocomplete="current-password" placeholder="Token">
+  <button id="knopf" type="submit">Anmelden</button>
+  <div id="fehler"></div>
+</form>
+<script>
+const FELD = document.getElementById("token");
+const KNOPF = document.getElementById("knopf");
+const FEHLER = document.getElementById("fehler");
+FELD.focus();
+document.getElementById("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  KNOPF.disabled = true;
+  FEHLER.textContent = "";
+  try {
+    const antwort = await fetch("/api/anmelden", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({token: FELD.value.trim()}),
+    });
+    if (antwort.ok) { location.replace("/"); return; }
+    FEHLER.textContent = "Token falsch.";
+  } catch (f) {
+    FEHLER.textContent = "Server nicht erreichbar: " + f.message;
+  }
+  KNOPF.disabled = false;
+  FELD.select();
+});
+</script>
+</body>
+</html>
+"""
+
+
+def _gleich(a: str, b: str) -> bool:
+    """Zwei Geheimnisse vergleichen, ohne bei der ersten falschen Stelle abzubrechen."""
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1377,6 +1449,8 @@ def _transkription(roh: bytes, dateiname: str, url: str, modell: str,
 
 class Handler(BaseHTTPRequestHandler):
     token = ""
+    # True, sobald der Server an mehr als Loopback hängt: dann gibt es die Seite nur nach Token.
+    oeffentlich = False
     server_version = "altair"
 
     # ---- Hilfen ------------------------------------------------------------------------
@@ -1398,7 +1472,14 @@ class Handler(BaseHTTPRequestHandler):
         self._json(daten, code)
 
     def _token_ok(self) -> bool:
-        return self.headers.get("X-Altair-Token", "") == self.token
+        return _gleich(self.headers.get("X-Altair-Token", ""), self.token)
+
+    def _cookie_ok(self) -> bool:
+        for stueck in (self.headers.get("Cookie") or "").split(";"):
+            name, _, wert = stueck.strip().partition("=")
+            if name == "altair_token" and wert:
+                return _gleich(unquote(wert), self.token)
+        return False
 
     def _rumpf(self) -> dict:
         laenge = int(self.headers.get("Content-Length") or 0)
@@ -1422,6 +1503,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:                                        # noqa: N802
         pfad = urlparse(self.path).path
         if pfad in ("/", "/index.html"):
+            if self.oeffentlich and not (self._token_ok() or self._cookie_ok()):
+                self._sende(401, ANMELDE.encode("utf-8"), "text/html; charset=utf-8")
+                return
             seite = SEITE.replace("__TOKEN__", self.token)
             self._sende(200, seite.encode("utf-8"), "text/html; charset=utf-8")
             return
@@ -1478,11 +1562,30 @@ class Handler(BaseHTTPRequestHandler):
         art = mimetypes.guess_type(ziel.name)[0] or "application/octet-stream"
         self._sende(200, ziel.read_bytes(), art)
 
+    def _anmelden(self, daten: dict) -> None:
+        kennung = str(daten.get("token") or "").strip()
+        if not kennung or not _gleich(kennung, self.token):
+            self._fehler("Token fehlt oder falsch", 401)
+            return
+        rumpf = json.dumps({"ok": True}).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(rumpf)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Set-Cookie",
+                         f"altair_token={quote(self.token, safe='')}; Path=/; HttpOnly; "
+                         f"SameSite=Strict; Max-Age={7 * 24 * 3600}")
+        self.end_headers()
+        self.wfile.write(rumpf)
+
     def do_POST(self) -> None:                                       # noqa: N802
+        pfad = urlparse(self.path).path
+        if pfad == "/api/anmelden":
+            self._anmelden(self._rumpf())
+            return
         if not self._token_ok():
             self._fehler("Token fehlt oder falsch", 401)
             return
-        pfad = urlparse(self.path).path
         if pfad == "/api/chat":
             self._chat(self._rumpf())
             return
@@ -1699,11 +1802,19 @@ class Handler(BaseHTTPRequestHandler):
             self._fehler(f"{exc.__class__.__name__}: {exc}", 500)
 
 
+def _nur_lokal(host: str) -> bool:
+    """Nur Loopback heißt: kein Netz, kein Fremdzugriff auf das HTML."""
+    return host.strip("[]") in ("127.0.0.1", "localhost", "::1")
+
+
 def bauen(host: str = "127.0.0.1", port: int = STANDARD_PORT,
           token: Optional[str] = None) -> ThreadingHTTPServer:
     """Server bauen, ohne ihn zu starten (Tests und `serve`)."""
     kennung = token or os.environ.get("ALTAIR_WEB_TOKEN") or secrets.token_urlsafe(18)
-    handler = type("AltairHandler", (Handler,), {"token": kennung})
+    handler = type("AltairHandler", (Handler,), {
+        "token": kennung,
+        "oeffentlich": not _nur_lokal(host),
+    })
     server = ThreadingHTTPServer((host, port), handler)
     server.daemon_threads = True
     return server
@@ -1721,10 +1832,14 @@ def starten(host: str = "127.0.0.1", port: int = STANDARD_PORT, offen: bool = Fa
         return 1
     adresse = f"http://{host if host != '0.0.0.0' else '127.0.0.1'}:{server.server_port}/"
     print(f"[OK] altair Dashboard läuft: {adresse}")
-    print("     Beenden mit Strg+C. Token steckt im HTML; Direktaufrufe brauchen X-Altair-Token.")
-    if host not in ("127.0.0.1", "localhost"):
+    print("     Beenden mit Strg+C. Direktaufrufe brauchen X-Altair-Token.")
+    if _nur_lokal(host):
+        print("     Das Token steht im HTML; der Browser schickt es selbst mit.")
+    else:
         print(f"[WARN] gebunden an {host} — der Agent hat Werkzeuge. Nur in vertrauenswürdigen "
-              f"Netzen und nur mit gesetztem ALTAIR_WEB_TOKEN.")
+              f"Netzen.")
+        print(f"     Die Seite fragt beim Öffnen nach dem Token: {kennung}")
+        print("     Wer das Token nicht kennt, bekommt statt der Seite nur das Anmeldefeld.")
     konsole.utf8()
     if offen:
         threading.Timer(0.4, lambda: webbrowser.open(adresse)).start()
