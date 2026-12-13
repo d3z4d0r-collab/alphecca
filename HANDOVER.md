@@ -76,6 +76,23 @@ Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
   (Cookie allein → 401). Loopback unverändert. **181 Tests grün**, Paketprüfung sauber.
 - Nächster Release: 0.11.0, inklusive Exe + Zip.
 
+## Release läuft jetzt über die CI (seit 13.12.2026)
+
+Die Cloud-Instanz läuft **Linux** und kann ein Windows-Exe nicht bauen. Deshalb gibt es jetzt
+`.github/workflows/release.yml`: **`git push origin v0.11.0` genügt**, den Rest macht GitHub Actions
+auf `windows-latest` — Tests, Paketprüfung, PyInstaller-Exe, **Rauchtest** (`altair.exe version`
+muss starten), Zip via `altair.paket`, Prüfung „Version im Code == Tag", dann
+`gh release create` mit Exe + Zip und Notizen aus `notes-<version>.md`.
+
+Zweimal per Hand ausgelöst und grün (Runs `49140649850`, `49141018649`), Rauchtest-Ausgabe:
+`altair 0.10.3 | Python 3.13.17 | Windows 2025Server`, dabei `altair.exe` 10 757 139 B
+(`sha256 bfb06242…5fdfe`) und `altair-0.10.3.zip` 140 084 B (`sha256 12ce0a6c…2271b`).
+
+**Wichtig für die Zahlen im Dokument:** die CI baut eine **andere** Exe-Größe als ein lokaler Build
+(10,76 MB gegen 9,81 MB) — andere PyInstaller-/Python-Patchversion. Die Größen und Hashes in
+`HANDOVER.md` gehören deshalb **pro Release** aus der Release-Seite übernommen, nie aus einem
+früheren Lauf kopiert.
+
 ## Offen (ehrlich, mit Grund)
 
 - **ComfyUI ist nur gegen einen nachgebauten Server getestet.** Auf dem Rig des Eigentümers läuft
