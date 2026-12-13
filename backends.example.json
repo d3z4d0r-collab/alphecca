@@ -1,0 +1,26 @@
+{
+  "default": "lokal",
+  "bild": {
+    "comfy_url": "http://127.0.0.1:8188",
+    "checkpoint": "",
+    "breite": 768,
+    "hoehe": 768,
+    "schritte": 20,
+    "timeout": 240
+  },
+  "backends": {
+    "lokal": {
+      "base_url": "http://localhost:1234/v1",
+      "model": "dein-modell",
+      "api_key": "not-needed",
+      "tier": "slim"
+    },
+    "cloud": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "deepseek/deepseek-v4.1-flash",
+      "api_key": "env:OPENROUTER_API_KEY",
+      "ctx": 131072,
+      "tier": "full"
+    }
+  }
+}

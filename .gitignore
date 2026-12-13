@@ -1,0 +1,31 @@
+# dotore — was NICHT ins Repository gehört
+
+# Deine Konfiguration: enthält deine Adressen und Backend-Namen
+backends.json
+keys.json
+
+# Dein Verlauf, dein Gedächtnis, deine Bilder
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+bilder/
+
+# Gebaute Pakete und Install-Reste (entstehen bei `pip install .` im Projektordner)
+dotore-*.zip
+build/
+dist/
+*.egg-info/
+
+# Python-Reste
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Editor/OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

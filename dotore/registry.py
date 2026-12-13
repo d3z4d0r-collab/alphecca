@@ -1,0 +1,88 @@
+"""Backend-Registry: der Nutzer bringt sein Backend, die Datei sagt welches.
+
+Bewusst langweilig: eine JSON-Datei, keine Datenbank, keine Migration. Wer sein Backend
+wechselt, ändert eine Zeile — oder schaltet im Chat um, sobald die Auswahl pro Chat da ist.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+# Repo-/Entwicklungsort (dort liegt backends.example.json als Vorlage).
+STANDARD_PFAD = Path(__file__).resolve().parent.parent / "backends.json"
+# Die AUSGELIEFERTE Vorlage — Tests pruefen diese, nie die private Konfiguration des Nutzers.
+BEISPIEL_PFAD = Path(__file__).resolve().parent.parent / "backends.example.json"
+
+# Ein Eintrag braucht nur zwei Dinge, um zu funktionieren: wohin und welches Modell.
+PFLICHT = ("base_url", "model")
+
+
+class RegistryFehler(Exception):
+    """Klartext für den Nutzer, nicht für den Stacktrace."""
+
+
+def _pfad(pfad: Optional[Path] = None) -> Path:
+    """Reihenfolge: Argument, DOTORE_BACKENDS, vorhandene Datei, Datenordner."""
+    if pfad:
+        return Path(pfad)
+    from dotore import pfade
+    return pfade.config_pfad()
+
+
+def laden(pfad: Optional[Path] = None) -> Dict[str, Any]:
+    p = _pfad(pfad)
+    if not p.exists():
+        raise RegistryFehler(
+            f"{p.name} fehlt. Einmal einrichten:\n"
+            "  python -m dotore.setup")
+    try:
+        daten = json.loads(p.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise RegistryFehler(f"{p.name} ist kein gültiges JSON: {exc}") from exc
+    if not isinstance(daten.get("backends"), dict) or not daten["backends"]:
+        raise RegistryFehler(f"{p.name}: 'backends' fehlt oder ist leer")
+    for alias, eintrag in daten["backends"].items():
+        for feld in PFLICHT:
+            if not (eintrag or {}).get(feld):
+                raise RegistryFehler(f"{p.name}: Backend '{alias}' hat kein '{feld}'")
+    return daten
+
+
+def alle(pfad: Optional[Path] = None) -> List[str]:
+    return sorted(laden(pfad)["backends"])
+
+
+def eintrag(alias: str, pfad: Optional[Path] = None) -> Dict[str, Any]:
+    alias = (alias or "").strip().lower()
+    return (laden(pfad)["backends"].get(alias) or {})
+
+
+def default(pfad: Optional[Path] = None) -> str:
+    daten = laden(pfad)
+    wunsch = (daten.get("default") or "").strip().lower()
+    return wunsch if wunsch in daten["backends"] else sorted(daten["backends"])[0]
+
+
+def api_key(eintrag_daten: Dict[str, Any]) -> str:
+    """'config:FELD' oder 'env:NAME' — Klartext nur für lokale Endpunkte."""
+    angabe = str((eintrag_daten or {}).get("api_key") or "").strip()
+    if angabe.startswith("env:"):
+        import os
+        return os.environ.get(angabe.split(":", 1)[1], "")
+    if angabe.startswith("config:"):
+        # Erst keys.json im Datenordner (dort legt der Assistent ab, Rechte 600),
+        # dann der "keys"-Block in backends.json (für Fortgeschrittene).
+        feld = angabe.split(":", 1)[1]
+        from dotore import pfade
+        try:
+            schluessel = pfade.daten_ordner(erzeugen=False) / "keys.json"
+            if schluessel.exists():
+                daten = json.loads(schluessel.read_text(encoding="utf-8")) or {}
+                if daten.get(feld):
+                    return str(daten[feld])
+        except Exception:                                             # noqa: BLE001
+            pass
+        daten = laden()
+        return str((daten.get("keys") or {}).get(feld) or "")
+    return angabe

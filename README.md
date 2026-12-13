@@ -1,0 +1,297 @@
+# dotore
+
+Der Agent, der ein **fremdes Backend** annimmt. Kein Modell im Paket, keine GPU-Erkennung,
+kein Download: du bringst deinen Server mit, dotore prüft ihn und stellt sich darauf ein.
+
+```
+llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/completions
+```
+
+## Warum es das gibt
+
+Ein Agent, der nur mit einem bestimmten Modell funktioniert, ist eine Demo. Der teure Teil ist
+nicht das Modell, sondern das Drumherum: Werkzeugwahl, Gedächtnis, Verlauf, Profil — und die
+Frage, ob das Backend das trägt. dotore fragt das Backend, statt es zu raten.
+
+Zwei Abfragen genügen:
+
+| Abfrage | Antwort | Was dotore daraus macht |
+|---|---|---|
+| `GET /v1/models` | Modellname, Modalitäten, Server | läuft das Modell, das in der Registry steht? Vision ja/nein |
+| `GET /props` (llama.cpp) | `n_ctx`, Quantisierung, `chat_template_caps` | Budget, Denkblock, Werkzeug-Unterstützung |
+
+`chat_template_caps` ist der Schatz: `supports_tools`, `supports_parallel_tool_calls`,
+`supports_system_role`, `supports_reasoning_effort`. Damit weiß der Agent vor dem ersten Turn,
+was geht — und meldet es, statt still zu scheitern.
+
+## Zwei Größen, die man nicht verwechseln darf
+
+- **Kapazität** = `n_ctx`. Wie viel Text passt hinein?
+- **Kosten** = was pro Turn wirklich mitgeht (Systemprompt + Gedächtnis + Verlauf + Schemas).
+
+Ein 65k-Backend *kann* 1600 Zeichen Gedächtnis tragen. Ob es das soll, entscheidet der Tier:
+`slim` will kleine Prefills, `full` will Reichweite. Ein 8k-Backend kann es nicht, egal was
+der Nutzer will — dort verkleinert sich der Agent selbst:
+
+| Fenster | Werkzeuge | Gedächtnis | Verlaufs-Turns |
+|---|---:|---:|---:|
+| < 8k | 0 (nur Chat) | 200 Z | 2 |
+| 8k–16k | 3 | 400 Z | 4 |
+| 16k–32k | 8 | 800 Z | 6 |
+| ≥ 32k | 8 (`slim`) / 25 (`full`) | 600 / 1600 Z | 8 |
+
+## Loslegen
+
+```bash
+python -m dotore.doctor            # prüft jedes Backend aus backends.json
+python -m dotore.doctor ollama     # nur eines
+python -m dotore.doctor --json     # maschinenlesbar (für die Erststart-UI)
+python -m unittest discover -s dotore/tests -t .   # Tests, ohne Netz
+```
+
+`backends.json` ist die einzige Konfiguration:
+
+```json
+{"default": "llamacpp",
+ "backends": {"llamacpp": {"base_url": "http://localhost:1234/v1",
+                           "model": "gemma4-26b-a4b-abliterated",
+                           "api_key": "not-needed", "tier": "slim"}}}
+```
+
+Keys stehen nie in der Datei: `"api_key": "env:OPENROUTER_API_KEY"` oder `"config:feld"`.
+
+**Keine Abhängigkeiten.** Nur Standardbibliothek — läuft auf jedem Python 3.11+ ohne `pip`.
+
+## Was hier absichtlich nicht drin ist
+
+- **kein Modell, kein Download** — dein Backend, deine Wahl
+- **keine GPU-Erkennung** — die ist Sache des Backends
+- **keine Bildgenerierung im Standard** — wenn, dann lokal (ComfyUI) oder eigenes Konto
+- **kein Auto-Update, keine Telemetrie**
+
+## Erststart: zwei Fragen
+
+```
+python -m dotore.setup
+```
+
+```
+dotore einrichten — zwei Fragen, dann läuft es.
+
+Läuft dein Modell auf DIESEM Rechner oder über eine Cloud-API?
+  1) lokal   (llama.cpp, LM Studio, Ollama, vLLM auf diesem Rechner oder im LAN)
+  2) cloud   (OpenRouter, OpenAI oder eine eigene API mit Key)
+```
+
+- **lokal** → Adresse (Vorgabe `http://localhost:1234/v1`), dotore fragt `/v1/models` und
+  bietet die gefundenen Modelle an, prüft sofort (`65536 Tokens · Vision`).
+- **cloud** → Anbieter wählen oder eigene URL, Modell, dann der Key — **Eingabe ohne Echo**.
+
+Der Key landet in `keys.json` (Rechte 600) im Datenordner, **nie** in `backends.json`; dort steht
+nur der Verweis `config:<name>-key`. Alternativ `--key-env MEIN_KEY`, dann kommt er aus der
+Umgebung und es wird nichts geschrieben.
+
+## Was nicht ins Paket geht
+
+```
+python -m dotore.paket      # baut dotore-<version>.zip
+```
+
+Whitelist statt Blacklist: ins Zip kommen nur `README.md`, `backends.example.json`, die vier
+Starter und `dotore/`. **Nicht** hinein: `backends.json` (deine Adressen), `keys.json`,
+`dotore.sqlite` (dein Verlauf), `__pycache__`.
+
+Zusätzlich prüft der Bau **jede** Datei gegen Muster — private IP-Bereiche, absolute
+Benutzerpfade, Key-Formen — und **bricht ab**, wenn etwas gefunden wird:
+
+```
+[ABBRUCH] Das Paket würde Privates enthalten:
+  - README.md: absoluter Windows-Pfad gefunden → <dein Benutzerpfad>
+```
+
+Ein Paket, das nur so aussieht, als wäre es sauber, ist keins.
+
+**Zweite Prüfung mit trufflehog** (wenn installiert): die Paketdateien werden in ein temporäres
+Verzeichnis kopiert — damit trufflehog nicht die privaten Dateien des Entwicklers sieht — und
+gescannt. Befund ⇒ Abbruch:
+
+```
+[TRUFFLEHOG] 26 Dateien gescannt, kein Geheimnis gefunden
+[OK] dotore-0.4.0.zip — 26 Dateien, 43 KB
+```
+
+Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
+Passwort-in-URL), aber keine beliebigen `user`/`password`-Paare in fremdem Code. Dafür sind die
+Muster im Modul zuständig; zusammen decken sie beides ab.
+
+## Der Agent selbst
+
+```bash
+python -m dotore "Sag nur: ok"                 # ein Turn, Standard-Backend
+python -m dotore --backend ollama "Wie spät?"  # anderes Backend
+python -m dotore --chat test1 "..."            # eigener Verlauf
+DOTORE_TG_TOKEN=… python -m dotore.telegram    # Telegram-Bridge
+```
+
+Gemessen gegen ein llama.cpp mit 65k und Gemma-4-26B (lokal, 0 €):
+
+| Turn | Aufrufe | Tokens in/out | Werkzeug |
+|---|---:|---|---|
+| „Sag nur: ok" | 1 | 285 / 2 | — |
+| „Was ist 1234*0.19+7?" | 2 | 706 / 32 | `rechnen` → 241,46 |
+| „Wie spät ist es?" | 1 | 335 / 28 | vorab ermittelt, nicht geraten |
+
+Das dritte ist der interessante Fall: Zeitfragen werden **vor** dem Modellaufruf ermittelt und
+als verbindlicher Fakt in den Prompt gelegt. Belegt ist, warum: mit einer Vorantwort im Verlauf
+(„Es ist 10:03 Uhr") antwortete das Modell beim nächsten Mal aus dem Gedächtnis statt das
+Werkzeug zu rufen — eine Stunde falsch, ohne Fehlermeldung. Der Rig läuft auf UTC, ein deutscher
+Nutzer sitzt in CET. Mit `DOTORE_TZ=Europe/Berlin` kommt 11:04 statt 10:04.
+
+Werkzeuge sind absichtlich harmlos: `uhrzeit`, `rechnen` (ast, kein `eval`), `notiz_speichern`.
+Kein Datei-, Shell- oder SQL-Zugriff — in einem Produkt, das Fremde installieren, ist das eine
+Haftung, kein Feature.
+
+## Windows 11 und Linux
+
+Derselbe Code, kein Sonderweg, keine Abhängigkeiten. Start:
+
+| | Befehl |
+|---|---|
+| Windows | `Start.cmd` (Doppelklick) · `Start.cmd "Sag nur: ok"` für einen Turn · `run_tests.cmd` |
+| Linux | `./start.sh` · `./start.sh "Sag nur: ok"` · `./run_tests.sh` |
+
+Beide Starter setzen `PYTHONUTF8=1` und `chcp 65001`. Das ist kein Kosmetik-Detail:
+
+**Gemessen auf Windows 11 mit deutscher Konsole (cp1252)** — vorher/nachher:
+
+```
+vorher:   === rig-lan � http://...        Modalit?ten   Ged?chtnis   Gr??e
+nachher:  === rig-lan — http://...        Modalitäten   Gedächtnis   Grüße
+```
+
+Ohne UTF-8 kommt jede Antwort mit Umlauten als Ersatzzeichen an. Kein Absturz, nur Murks —
+die Sorte Fehler, die als "läuft nicht" gemeldet wird. `dotore/konsole.py` stellt jeden
+Einstiegspunkt vor dem ersten `print` auf UTF-8.
+
+**Daten liegen im Benutzerordner**, nicht neben dem Programm: `%LOCALAPPDATA%\dotore` bzw.
+`~/.local/share/dotore` (überschreibbar mit `DOTORE_HOME`). Ein entpacktes Programm darf
+nicht davon ausgehen, dass sein eigener Ordner beschreibbar ist — nach `C:\Program Files`
+ist er es nicht.
+
+`python -m dotore.doctor` zeigt die Plattform zuerst:
+
+```
+[PLATTFORM] Windows 11 | Python 3.13.15 | Konsole utf-8 | tzdata 2025.3
+[DATEN]     %LOCALAPPDATA%\dotore (beschreibbar)
+```
+
+Belegt auf beiden Systemen: 34 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
+dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur: ok" — Windows spricht über die
+LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über `localhost`.
+
+## Bilder
+
+**Bilder laufen über ComfyUI vor Ort** — GPU des Nutzers, kein Key, keine Credits, kein Abo.
+Kein Modellaufruf: der Prompt wird direkt an ComfyUI geschickt, also 0 Tokens und 0 ct.
+
+```
+du: Mach mir ein Bild von einer Katze auf einem Sofa
+[TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct
+Bild fertig in 42.3 s — /home/du/.local/share/dotore/bilder/20261213-105502-918273.png
+(lokal erzeugt, 0 ct)
+```
+
+Eingerichtet wird es in `backends.json` (optionaler Block, alles hat Vorgaben):
+
+```json
+"bild": {
+  "comfy_url": "http://127.0.0.1:8188",
+  "checkpoint": "juggernautXL_v9.safetensors",
+  "breite": 768, "hoehe": 768, "schritte": 20, "timeout": 240
+}
+```
+
+Ohne `checkpoint` nimmt dotore den ersten, den ComfyUI anbietet. Der Weg ist der offizielle
+HTTP-Weg (`/prompt` → `/history` → `/view`), der Workflow ist der Standard-Text2Bild-Graph.
+Kein Fremd-Workflow, keine eigenen Nodes: was im ComfyUI installiert ist, bleibt Sache des Nutzers.
+
+**Ist keine ComfyUI da, sagt dotore ehrlich, was fehlt** — vor dem Modellaufruf, ohne Token und
+ohne erfundene Links. Geprüft werden ComfyUI (`DOTORE_COMFY_URL`, angetestet über
+`/system_stats`) und ein TAMS-Token (`TENSORART_TOKEN`/`TAMS_API_KEY`, nur als Hinweis — TAMS
+wird nicht aufgerufen). Ist beides nicht da:
+
+```
+Bilder kann ich nicht selbst erzeugen — mir fehlt eine Bild-Quelle.
+
+Zwei Wege:
+• ComfyUI auf deinem Rechner: dann reicht die Adresse (Standard http://127.0.0.1:8188).
+• Ohne lokale Instanz: eine TAMS-API. Token erstellen unter https://tams.tensor.art/ … und als TENSORART_TOKEN setzen.
+
+Ich sage dir lieber, was fehlt, als ein Bild zu erfinden.
+```
+
+Kosten: `[TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct`. Erkannt wird die Absicht, nicht das
+Stichwort — „Vorbild", „Bildschirm", „Sag mal" und „Wie male ich mir die Zukunft aus?" lösen
+nichts aus.
+
+dotore erzeugt keine Bilder — Text, Werkzeuge, Verlauf. Wer Bilderzeugung braucht, landet bei
+**TAMS** (Tensor.Art Model Service): API-Keys und Modellliste unter
+<https://tams.tensor.art/> (Doku: <https://tams-docs.tensor.art/>). Bewusst nicht die Hauptseite
+`tensorart.art` — dort gibt es keine API.
+
+Der Link steht an **einer** Stelle im Code: `dotore/links.py`. Dort ist auch der Platzhalter
+`AFFILIATE`. TAMS hat derzeit kein Partnerprogramm; sobald es eines gibt (oder eine andere
+Empfehlung dazukommt), wird nur diese Zeile gefüllt — Assistent und README zeigen dann
+automatisch den neuen Link.
+
+## Voraussetzungen
+
+- **Python 3.11+** (getestet: 3.14 auf Linux, 3.13 auf Windows), sonst nichts. Kein `pip`, keine
+  virtuellen Umgebungen, keine GPU-Erkennung — dotore bringt kein Modell mit.
+- Ein **OpenAI-kompatibles Backend** für Text: llama.cpp, LM Studio, Ollama, vLLM oder eine
+  Cloud-API mit Key.
+- Optional **ComfyUI** für Bilder. Ohne ComfyUI erklärt dotore den Bildwunsch freundlich,
+  statt etwas zu erfinden.
+
+Drei Wege, es zu starten:
+
+```bash
+# 1) Zip entpacken, dann
+./start.sh                 # Linux          bzw.   Start.cmd   (Windows, Doppelklick)
+# 2) aus dem Repository
+pipx install .             # gibt den Befehl "dotore"
+# 3) ohne Installation, direkt aus dem Ordner
+python -m dotore "Sag nur: ok"
+```
+
+## Was es (noch) nicht kann — ehrlich
+
+Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
+
+| Grenze | Stand |
+|---|---|
+| **Telegram-Bridge** | nie live gegen die Telegram-API gelaufen (braucht einen eigenen BotFather-Token — ein Token = ein Poller) |
+| **ComfyUI** | gegen einen nachgebauten Server belegt, **kein echter Render** mit echtem Checkpoint |
+| **Windows-Paket** | Python muss installiert sein; Embeddable-Python-Zip ist noch nicht gebaut |
+| **Ein Backend pro Chat** | kein Multi-Agenten-Betrieb, keine parallelen Werkzeugketten |
+| **Keine Datei-/Shell-/SQL-Werkzeuge** | Absicht: ein Agent mit Shell-Rechten, den Fremde installieren, ist eine Haftung |
+
+## Datenschutz
+
+- **Keine Telemetrie, kein Server dazwischen.** Netzverkehr geht ausschließlich an die Endpunkte,
+  die du selbst einträgst (dein Backend, optional ComfyUI, optional Telegram).
+- Verlauf, Gedächtnis, Schlüssel und Bilder liegen im **Benutzerordner**
+  (`%LOCALAPPDATA%\dotore` bzw. `~/.local/share/dotore`, umschaltbar mit `DOTORE_HOME`).
+  Löschen heißt: diesen Ordner löschen.
+- `backends.json`, `keys.json`, `*.sqlite` und `bilder/` stehen in `.gitignore` und kommen nicht
+  ins Paket — geprüft von `python -m dotore.paket`.
+
+## Stand
+
+`0.3.0` — Backend-Erkennung, Budget/Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
+Verlauf, Gedächtnis, Werkzeugrunde (Deckel 3), Telegram-Bridge, Windows- und Linux-Starter,
+34 Tests ohne Netz auf beiden Systemen.
+
+Es fehlt: Erststart-UI (die Doctor-Felder als Webformular), Verpackung (Embeddable Python +
+`Start.cmd` statt unsignierter onefile-EXE), und ein zweiter Bot-Token für den Live-Test der
+Bridge — **ein Token = ein Poller**, sonst konkurriert dotore mit dem privaten Bot um Updates.
