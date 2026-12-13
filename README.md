@@ -1,9 +1,9 @@
-# dotore
+# altair
 
 **Ein Agent in rund 80 KB, der kein Modell mitbringt.**
 
 Du hast ein Modell laufen — llama.cpp, LM Studio, Ollama, vLLM oder eine Cloud-API mit Key.
-dotore ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
+altair ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
 Kein `pip`, kein Docker, kein Node, keine Datenbank zum Aufsetzen.
 
 ```
@@ -34,11 +34,11 @@ Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standa
 
 Ein Agent, der nur mit einem bestimmten Modell funktioniert, ist eine Demo. Der teure Teil ist
 nicht das Modell, sondern das Drumherum: Werkzeugwahl, Gedächtnis, Verlauf, Profil — und die
-Frage, ob das Backend das trägt. dotore fragt das Backend, statt es zu raten.
+Frage, ob das Backend das trägt. altair fragt das Backend, statt es zu raten.
 
 Zwei Abfragen genügen:
 
-| Abfrage | Antwort | Was dotore daraus macht |
+| Abfrage | Antwort | Was altair daraus macht |
 |---|---|---|
 | `GET /v1/models` | Modellname, Modalitäten, Server | läuft das Modell, das in der Registry steht? Vision ja/nein |
 | `GET /props` (llama.cpp) | `n_ctx`, Quantisierung, `chat_template_caps` | Budget, Denkblock, Werkzeug-Unterstützung |
@@ -66,10 +66,10 @@ der Nutzer will — dort verkleinert sich der Agent selbst:
 ## Loslegen
 
 ```bash
-python -m dotore.doctor            # prüft jedes Backend aus backends.json
-python -m dotore.doctor ollama     # nur eines
-python -m dotore.doctor --json     # maschinenlesbar (für die Erststart-UI)
-python -m unittest discover -s dotore/tests -t .   # Tests, ohne Netz
+python -m altair.doctor            # prüft jedes Backend aus backends.json
+python -m altair.doctor ollama     # nur eines
+python -m altair.doctor --json     # maschinenlesbar (für die Erststart-UI)
+python -m unittest discover -s altair/tests -t .   # Tests, ohne Netz
 ```
 
 `backends.json` ist die einzige Konfiguration:
@@ -95,18 +95,18 @@ Keys stehen nie in der Datei: `"api_key": "env:OPENROUTER_API_KEY"` oder `"confi
 ## Erststart: zwei Fragen
 
 ```
-python -m dotore.setup
+python -m altair.setup
 ```
 
 ```
-dotore einrichten — zwei Fragen, dann läuft es.
+altair einrichten — zwei Fragen, dann läuft es.
 
 Läuft dein Modell auf DIESEM Rechner oder über eine Cloud-API?
   1) lokal   (llama.cpp, LM Studio, Ollama, vLLM auf diesem Rechner oder im LAN)
   2) cloud   (OpenRouter, OpenAI oder eine eigene API mit Key)
 ```
 
-- **lokal** → Adresse (Vorgabe `http://localhost:1234/v1`), dotore fragt `/v1/models` und
+- **lokal** → Adresse (Vorgabe `http://localhost:1234/v1`), altair fragt `/v1/models` und
   bietet die gefundenen Modelle an, prüft sofort (`65536 Tokens · Vision`).
 - **cloud** → Anbieter wählen oder eigene URL, Modell, dann der Key — **Eingabe ohne Echo**.
 
@@ -117,12 +117,12 @@ Umgebung und es wird nichts geschrieben.
 ## Was nicht ins Paket geht
 
 ```
-python -m dotore.paket      # baut dotore-<version>.zip
+python -m altair.paket      # baut altair-<version>.zip
 ```
 
 Whitelist statt Blacklist: ins Zip kommen nur `README.md`, `backends.example.json`, die vier
-Starter und `dotore/`. **Nicht** hinein: `backends.json` (deine Adressen), `keys.json`,
-`dotore.sqlite` (dein Verlauf), `__pycache__`.
+Starter und `altair/`. **Nicht** hinein: `backends.json` (deine Adressen), `keys.json`,
+`altair.sqlite` (dein Verlauf), `__pycache__`.
 
 Zusätzlich prüft der Bau **jede** Datei gegen Muster — private IP-Bereiche, absolute
 Benutzerpfade, Key-Formen — und **bricht ab**, wenn etwas gefunden wird:
@@ -140,7 +140,7 @@ gescannt. Befund ⇒ Abbruch:
 
 ```
 [TRUFFLEHOG] 26 Dateien gescannt, kein Geheimnis gefunden
-[OK] dotore-0.4.0.zip — 26 Dateien, 43 KB
+[OK] altair-0.4.0.zip — 26 Dateien, 43 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
@@ -150,10 +150,10 @@ Muster im Modul zuständig; zusammen decken sie beides ab.
 ## Der Agent selbst
 
 ```bash
-python -m dotore "Sag nur: ok"                 # ein Turn, Standard-Backend
-python -m dotore --backend ollama "Wie spät?"  # anderes Backend
-python -m dotore --chat test1 "..."            # eigener Verlauf
-DOTORE_TG_TOKEN=… python -m dotore.telegram    # Telegram-Bridge
+python -m altair "Sag nur: ok"                 # ein Turn, Standard-Backend
+python -m altair --backend ollama "Wie spät?"  # anderes Backend
+python -m altair --chat test1 "..."            # eigener Verlauf
+ALTAIR_TG_TOKEN=… python -m altair.telegram    # Telegram-Bridge
 ```
 
 Gemessen gegen ein llama.cpp mit 65k und Gemma-4-26B (lokal, 0 €):
@@ -168,7 +168,7 @@ Das dritte ist der interessante Fall: Zeitfragen werden **vor** dem Modellaufruf
 als verbindlicher Fakt in den Prompt gelegt. Belegt ist, warum: mit einer Vorantwort im Verlauf
 („Es ist 10:03 Uhr") antwortete das Modell beim nächsten Mal aus dem Gedächtnis statt das
 Werkzeug zu rufen — eine Stunde falsch, ohne Fehlermeldung. Der Rig läuft auf UTC, ein deutscher
-Nutzer sitzt in CET. Mit `DOTORE_TZ=Europe/Berlin` kommt 11:04 statt 10:04.
+Nutzer sitzt in CET. Mit `ALTAIR_TZ=Europe/Berlin` kommt 11:04 statt 10:04.
 
 Werkzeuge sind absichtlich harmlos: `uhrzeit`, `rechnen` (ast, kein `eval`), `notiz_speichern`.
 Kein Datei-, Shell- oder SQL-Zugriff — in einem Produkt, das Fremde installieren, ist das eine
@@ -193,19 +193,19 @@ nachher:  === rig-lan — http://...        Modalitäten   Gedächtnis   Grüße
 ```
 
 Ohne UTF-8 kommt jede Antwort mit Umlauten als Ersatzzeichen an. Kein Absturz, nur Murks —
-die Sorte Fehler, die als "läuft nicht" gemeldet wird. `dotore/konsole.py` stellt jeden
+die Sorte Fehler, die als "läuft nicht" gemeldet wird. `altair/konsole.py` stellt jeden
 Einstiegspunkt vor dem ersten `print` auf UTF-8.
 
-**Daten liegen im Benutzerordner**, nicht neben dem Programm: `%LOCALAPPDATA%\dotore` bzw.
-`~/.local/share/dotore` (überschreibbar mit `DOTORE_HOME`). Ein entpacktes Programm darf
+**Daten liegen im Benutzerordner**, nicht neben dem Programm: `%LOCALAPPDATA%\altair` bzw.
+`~/.local/share/altair` (überschreibbar mit `ALTAIR_HOME`). Ein entpacktes Programm darf
 nicht davon ausgehen, dass sein eigener Ordner beschreibbar ist — nach `C:\Program Files`
 ist er es nicht.
 
-`python -m dotore.doctor` zeigt die Plattform zuerst:
+`python -m altair.doctor` zeigt die Plattform zuerst:
 
 ```
 [PLATTFORM] Windows 11 | Python 3.13.15 | Konsole utf-8 | tzdata 2025.3
-[DATEN]     %LOCALAPPDATA%\dotore (beschreibbar)
+[DATEN]     %LOCALAPPDATA%\altair (beschreibbar)
 ```
 
 Belegt auf beiden Systemen: 69 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
@@ -220,7 +220,7 @@ Kein Modellaufruf: der Prompt wird direkt an ComfyUI geschickt, also 0 Tokens un
 ```
 du: Mach mir ein Bild von einer Katze auf einem Sofa
 [TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct
-Bild fertig in 42.3 s — /home/du/.local/share/dotore/bilder/20261213-105502-918273.png
+Bild fertig in 42.3 s — /home/du/.local/share/altair/bilder/20261213-105502-918273.png
 (lokal erzeugt, 0 ct)
 ```
 
@@ -234,12 +234,12 @@ Eingerichtet wird es in `backends.json` (optionaler Block, alles hat Vorgaben):
 }
 ```
 
-Ohne `checkpoint` nimmt dotore den ersten, den ComfyUI anbietet. Der Weg ist der offizielle
+Ohne `checkpoint` nimmt altair den ersten, den ComfyUI anbietet. Der Weg ist der offizielle
 HTTP-Weg (`/prompt` → `/history` → `/view`), der Workflow ist der Standard-Text2Bild-Graph.
 Kein Fremd-Workflow, keine eigenen Nodes: was im ComfyUI installiert ist, bleibt Sache des Nutzers.
 
-**Ist keine ComfyUI da, sagt dotore ehrlich, was fehlt** — vor dem Modellaufruf, ohne Token und
-ohne erfundene Links. Geprüft werden ComfyUI (`DOTORE_COMFY_URL`, angetestet über
+**Ist keine ComfyUI da, sagt altair ehrlich, was fehlt** — vor dem Modellaufruf, ohne Token und
+ohne erfundene Links. Geprüft werden ComfyUI (`ALTAIR_COMFY_URL`, angetestet über
 `/system_stats`) und ein TAMS-Token (`TENSORART_TOKEN`/`TAMS_API_KEY`, nur als Hinweis — TAMS
 wird nicht aufgerufen). Ist beides nicht da:
 
@@ -257,23 +257,52 @@ Kosten: `[TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct`. Erkannt wird die Absicht,
 Stichwort — „Vorbild", „Bildschirm", „Sag mal" und „Wie male ich mir die Zukunft aus?" lösen
 nichts aus.
 
-dotore erzeugt keine Bilder — Text, Werkzeuge, Verlauf. Wer Bilderzeugung braucht, landet bei
+altair erzeugt keine Bilder — Text, Werkzeuge, Verlauf. Wer Bilderzeugung braucht, landet bei
 **TAMS** (Tensor.Art Model Service): API-Keys und Modellliste unter
 <https://tams.tensor.art/> (Doku: <https://tams-docs.tensor.art/>). Bewusst nicht die Hauptseite
 `tensorart.art` — dort gibt es keine API.
 
-Der Link steht an **einer** Stelle im Code: `dotore/links.py`. Dort ist auch der Platzhalter
+Der Link steht an **einer** Stelle im Code: `altair/links.py`. Dort ist auch der Platzhalter
 `AFFILIATE`. TAMS hat derzeit kein Partnerprogramm; sobald es eines gibt (oder eine andere
 Empfehlung dazukommt), wird nur diese Zeile gefüllt — Assistent und README zeigen dann
 automatisch den neuen Link.
 
+## Befehle (CLI)
+
+Alles, was man auf der laufenden Maschine ändern will, geht über einen Befehl — kein JSON von Hand,
+kein Neustart:
+
+```
+altair                        Chat (beim ersten Start fragt der Assistent)
+altair "Wie spät ist es?"     ein Turn, direkt
+altair chat bob "Hallo"       in einem bestimmten Chat
+altair setup                  Backend einrichten (lokal oder Cloud, Pfad oder Key)
+altair doctor                 Diagnose: Plattform, Gedächtnis, Backends, Fenster
+altair backend list           Backends zeigen
+altair backend test cloud     Erreichbarkeit und Kontextfenster prüfen
+altair backend default local  Standard-Backend setzen
+altair backend remove cloud   Backend entfernen (das letzte bleibt)
+altair memory list            was es sich gemerkt hat — mit Vektor-Kennzeichnung
+altair memory search "wo wohne ich"   was es zu einer Frage findet, mit Ähnlichkeitswerten
+altair memory add --global "ich trinke keinen Kaffee"
+altair memory forget 12       einen Fakt löschen (samt Vektor)
+altair chats list             Chats mit Zeilenzahl und Datum
+altair chats delete --all     Verlauf aufräumen (Gedächtnis bleibt)
+altair config zeigen          Konfiguration ohne Schlüssel
+altair version                Version, Python, Datenordner
+altair update                 git pull --ff-only + Tests (nur in einer Git-Kopie)
+```
+
+`altair memory search` ist der Befehl, der beim Einrichten am meisten hilft: er zeigt, welche
+Fakten gefunden werden, mit welchem Ähnlichkeitswert und über welchen Weg (Stichwort oder Vektor).
+
 ## Voraussetzungen
 
 - **Python 3.11+** (getestet: 3.14 auf Linux, 3.13 auf Windows), sonst nichts. Kein `pip`, keine
-  virtuellen Umgebungen, keine GPU-Erkennung — dotore bringt kein Modell mit.
+  virtuellen Umgebungen, keine GPU-Erkennung — altair bringt kein Modell mit.
 - Ein **OpenAI-kompatibles Backend** für Text: llama.cpp, LM Studio, Ollama, vLLM oder eine
   Cloud-API mit Key.
-- Optional **ComfyUI** für Bilder. Ohne ComfyUI erklärt dotore den Bildwunsch freundlich,
+- Optional **ComfyUI** für Bilder. Ohne ComfyUI erklärt altair den Bildwunsch freundlich,
   statt etwas zu erfinden.
 
 Drei Wege, es zu starten:
@@ -282,14 +311,14 @@ Drei Wege, es zu starten:
 # 1) Zip entpacken, dann
 ./start.sh                 # Linux          bzw.   Start.cmd   (Windows, Doppelklick)
 # 2) aus dem Repository
-pipx install .             # gibt den Befehl "dotore"
+pipx install .             # gibt den Befehl "altair"
 # 3) ohne Installation, direkt aus dem Ordner
-python -m dotore "Sag nur: ok"
+python -m altair "Sag nur: ok"
 ```
 
 ## Gedächtnis einrichten
 
-Vektoren brauchen einen Embedding-Endpunkt. Ohne ihn läuft dotore weiter, erinnert sich dann aber
+Vektoren brauchen einen Embedding-Endpunkt. Ohne ihn läuft altair weiter, erinnert sich dann aber
 nur über Stichwörter — der Doctor sagt es dir:
 
 ```
@@ -337,10 +366,10 @@ Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
 - **Keine Telemetrie, kein Server dazwischen.** Netzverkehr geht ausschließlich an die Endpunkte,
   die du selbst einträgst (dein Backend, optional ComfyUI, optional Telegram).
 - Verlauf, Gedächtnis, Schlüssel und Bilder liegen im **Benutzerordner**
-  (`%LOCALAPPDATA%\dotore` bzw. `~/.local/share/dotore`, umschaltbar mit `DOTORE_HOME`).
+  (`%LOCALAPPDATA%\altair` bzw. `~/.local/share/altair`, umschaltbar mit `ALTAIR_HOME`).
   Löschen heißt: diesen Ordner löschen.
 - `backends.json`, `keys.json`, `*.sqlite` und `bilder/` stehen in `.gitignore` und kommen nicht
-  ins Paket — geprüft von `python -m dotore.paket`.
+  ins Paket — geprüft von `python -m altair.paket`.
 
 ## Stand
 
@@ -351,4 +380,4 @@ Windows- und Linux-Starter, **69 Tests ohne Netz** — grün auf Linux 3.14 und 
 
 Es fehlt: Erststart-UI (die Doctor-Felder als Webformular), Verpackung (Embeddable Python +
 `Start.cmd` statt unsignierter onefile-EXE), und ein zweiter Bot-Token für den Live-Test der
-Bridge — **ein Token = ein Poller**, sonst konkurriert dotore mit dem privaten Bot um Updates.
+Bridge — **ein Token = ein Poller**, sonst konkurriert altair mit dem privaten Bot um Updates.

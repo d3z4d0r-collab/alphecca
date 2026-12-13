@@ -1,9 +1,9 @@
-# dotore — was NICHT ins Repository gehört
+# altair — was NICHT ins Repository gehört
 
 # Deine Konfiguration: enthält deine Adressen und Backend-Namen
 backends.json
 keys.json
-# Datenordner, wenn jemand DOTORE_HOME in den Projektordner legt
+# Datenordner, wenn jemand ALTAIR_HOME in den Projektordner legt
 .daten/
 
 # Dein Verlauf, dein Gedächtnis, deine Bilder
@@ -13,7 +13,7 @@ keys.json
 bilder/
 
 # Gebaute Pakete und Install-Reste (entstehen bei `pip install .` im Projektordner)
-dotore-*.zip
+altair-*.zip
 build/
 dist/
 *.egg-info/

@@ -1,4 +1,4 @@
-# Ankündigung — was dotore ist, womit es punktet, was es nicht ist
+# Ankündigung — was altair ist, womit es punktet, was es nicht ist
 
 Alles hier ist belegbar. Die Zahlen stammen aus dem Repository (73 Tests, ~2 100 Zeilen Quellcode,
 77 KB Zip aus 35 Dateien, 16 Module) und aus echten Läufen gegen ein Gemma-Backend auf zwei RX 6700 XT.
@@ -101,7 +101,7 @@ no-dependencies  comfyui  self-hosted  german
 
 ## Ankündigungstext, lang (Telegram/Discord/Forum)
 
-> **dotore — ein Agent in rund 80 KB, der kein Modell mitbringt**
+> **altair — ein Agent in rund 80 KB, der kein Modell mitbringt**
 >
 > Ich habe einen Agenten gebaut, der absichtlich winzig ist: 2 100 Zeilen Python, nur
 > Standardbibliothek, kein pip, kein Docker. Er bringt kein Modell mit, sondern nimmt dein
@@ -139,7 +139,7 @@ no-dependencies  comfyui  self-hosted  german
 
 ## Ankündigungstext, kurz (X/Mastodon/Chat)
 
-> dotore: Agent in rund 80 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/
+> altair: Agent in rund 80 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/
 > OpenRouter, merkt sich Fakten mit Vektoren auf deiner eigenen Maschine (≈35 Tokens pro Turn statt
 > 2 000), staffelt Werkzeuge und Verlauf nach dem Fenster (8k → 3 Tools, 4 Turns) und sagt Nein
 > statt zu erfinden (Bildwunsch ohne ComfyUI = 0 Tokens, eine Erklärung). Nur Standardbibliothek,

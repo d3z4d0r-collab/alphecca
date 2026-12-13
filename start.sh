@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# dotore starten — Linux. Gleiches Verhalten wie Start.cmd auf Windows.
+# altair starten — Linux. Gleiches Verhalten wie Start.cmd auf Windows.
 set -u
 cd "$(dirname "$0")"
 export PYTHONUTF8=1
@@ -17,7 +17,7 @@ if [ -z "$PY" ]; then
 fi
 
 if [ $# -eq 0 ]; then
-  echo "[dotore] Telegram-Bridge startet. Token muss in DOTORE_TG_TOKEN stehen."
-  exec "$PY" -m dotore.telegram
+  echo "[altair] Telegram-Bridge startet. Token muss in ALTAIR_TG_TOKEN stehen."
+  exec "$PY" -m altair.telegram
 fi
-exec "$PY" -m dotore "$@"
+exec "$PY" -m altair "$@"

@@ -1,0 +1,506 @@
+"""altair cli — alles, was man auf der Maschine tun will, ohne JSON von Hand zu editieren.
+
+Der Anlass: „es muss eine CLI haben, um auf den Maschinen, wo es läuft, Veränderungen bzw.
+Verbesserungen zu machen." Also nicht nur chatten, sondern verwalten: Backends hinzufügen und
+testen, Gedächtnis ansehen und korrigieren, Chats aufräumen, Konfiguration prüfen, updaten.
+
+Bewusst mit `argparse` aus der Standardbibliothek: keine Abhängigkeit, `--help` inklusive.
+
+    altair                       Chat starten (Assistent, wenn nichts eingerichtet ist)
+    altair "Wie spät ist es?"    ein Turn, direkt
+    altair chat bob  "Hallo"     in einem bestimmten Chat
+    altair setup                 Backend einrichten (lokal oder Cloud)
+    altair doctor [--json]       Diagnose: Plattform, Gedächtnis, Backends
+    altair backend list          Backends zeigen
+    altair backend test [name]   Erreichbarkeit und Fenster prüfen
+    altair backend add …         Backend hinzufügen (wie im Assistenten)
+    altair backend default NAME  Standard-Backend setzen
+    altair backend remove NAME   Backend entfernen
+    altair memory list [-c id]   Was es sich gemerkt hat
+    altair memory search "…"     Was es zu einer Frage findet (Hybrid, mit Werten)
+    altair memory add "…"        Fakt von Hand hinzufügen (--global)
+    altair memory forget ID      Fakt löschen (samt Vektor)
+    altair chats list            Chats mit Zeilenzahl
+    altair chats delete ID|--all Chats löschen
+    altair config pfad|zeigen    Wo liegt die Konfiguration, was steht drin
+    altair version               Version und Plattform
+    altair update                git pull --ff-only + Tests (nur in einer Git-Kopie)
+
+Rückgabewerte: 0 = ok, 1 = Fehler im Betrieb, 2 = Aufruf/ Konfiguration falsch.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import List, Optional
+
+from altair import konsole
+
+BEFEHLE = ("chat", "setup", "doctor", "backend", "memory", "chats", "config", "version",
+           "update", "hilfe")
+
+
+def _konfig_da() -> bool:
+    from altair import pfade
+    return pfade.config_pfad().exists()
+
+
+def _chat(alias: Optional[str] = None):
+    from altair.chat import Chat
+    return Chat(alias)
+
+
+def _db():
+    from altair import pfade
+    from altair.chat import _db as oeffnen
+    return oeffnen(pfade.db_pfad())
+
+
+# --------------------------------------------------------------------------- Befehle
+
+def cmd_chat(args) -> int:
+    from altair import registry
+    if not _konfig_da():
+        print("Noch nicht eingerichtet — der Assistent startet.\n")
+        from altair import setup
+        if setup.main([]) != 0:
+            return 2
+    try:
+        chat = _chat(args.backend)
+    except registry.RegistryFehler as exc:
+        print(f"FEHLER: {exc}")
+        return 2
+    if args.verlauf_loeschen:
+        print(f"{chat.verlauf_loeschen(args.chat)} Zeilen aus Chat '{args.chat}' gelöscht")
+        return 0
+    prompt = " ".join(args.text).strip()
+    if not prompt:
+        print("FEHLER: kein Text. Beispiel: altair chat \"Wie spät ist es?\"")
+        return 2
+    try:
+        antwort = chat.antworten(args.chat, prompt)
+    except RuntimeError as exc:
+        print(f"FEHLER: {exc}")
+        return 1
+    print(antwort.text)
+    if antwort.bild:
+        print(f"bild: {antwort.bild}")
+    print(antwort.zeile(), file=sys.stderr)
+    return 0
+
+
+def cmd_setup(args) -> int:
+    from altair import setup
+    weiter = []
+    for name in ("lokal", "cloud", "preset", "url", "model", "name", "key_env", "zeigen"):
+        wert = getattr(args, name, None)
+        if wert is True:
+            weiter.append(f"--{name}")
+        elif isinstance(wert, str) and wert:
+            weiter += [f"--{name}", wert]
+    return setup.main(weiter)
+
+
+def cmd_doctor(args) -> int:
+    from altair import doctor
+    werte = sys.argv[2:] if args.json else []
+    if args.json:
+        werte = ["--json"]
+    return doctor.main() if not werte else _doctor_mit(werte)
+
+
+def _doctor_mit(werte: List[str]) -> int:
+    """doctor.main liest sys.argv — hier kontrolliert setzen statt zu duplizieren."""
+    alt = sys.argv
+    sys.argv = [alt[0], "doctor"] + werte
+    try:
+        from altair import doctor
+        return doctor.main()
+    finally:
+        sys.argv = alt
+
+
+def cmd_backend(args) -> int:
+    from altair import registry
+    if args.aktion in (None, "list"):
+        try:
+            aliase = registry.alle()
+            standard = registry.default()
+        except registry.RegistryFehler as exc:
+            print(f"FEHLER: {exc}")
+            return 2
+        print(f"{len(aliase)} Backend(s), Standard: {standard}")
+        for alias in aliase:
+            e = registry.eintrag(alias) or {}
+            marke = "*" if alias == standard else " "
+            print(f"{marke} {alias:<14} {e.get('base_url', '?'):<34} "
+                  f"{e.get('model', '?'):<32} tier={e.get('tier', 'slim')} "
+                  f"ctx={e.get('n_ctx') or 'auto'}")
+        return 0
+
+    if args.aktion == "test":
+        return _doctor_mit([args.name] if args.name else [])
+
+    if args.aktion == "default":
+        if not args.name:
+            print("FEHLER: welches Backend? altair backend default NAME")
+            return 2
+        return _backend_schreiben(args.name, "default")
+
+    if args.aktion == "remove":
+        if not args.name:
+            print("FEHLER: welches Backend? altair backend remove NAME")
+            return 2
+        return _backend_entfernen(args.name)
+
+    if args.aktion == "add":
+        from altair import setup
+        weiter = ["--name", args.name] if args.name else []
+        if args.url:
+            weiter += ["--url", args.url]
+        if args.model:
+            weiter += ["--model", args.model]
+        if args.key_env:
+            weiter += ["--key-env", args.key_env]
+        if args.lokal:
+            weiter.append("--lokal")
+        else:
+            weiter.append("--cloud")
+        return setup.main(weiter)
+
+    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (list, test, add, default, remove)")
+    return 2
+
+
+def _backend_schreiben(alias: str, feld: str) -> int:
+    from altair import pfade, registry
+    pfad = pfade.config_pfad()
+    if not pfad.exists():
+        print("FEHLER: keine backends.json — erst 'altair setup'.")
+        return 2
+    daten = json.loads(pfad.read_text(encoding="utf-8"))
+    if alias not in (daten.get("backends") or {}):
+        print(f"FEHLER: '{alias}' gibt es nicht. Vorhanden: {', '.join(sorted(daten.get('backends') or {}))}")
+        return 2
+    daten[feld] = alias
+    pfad.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"[OK] Standard-Backend: {alias}")
+    return 0
+
+
+def _backend_entfernen(alias: str) -> int:
+    from altair import pfade
+    pfad = pfade.config_pfad()
+    if not pfad.exists():
+        print("FEHLER: keine backends.json")
+        return 2
+    daten = json.loads(pfad.read_text(encoding="utf-8"))
+    backend = daten.get("backends") or {}
+    if alias not in backend:
+        print(f"FEHLER: '{alias}' gibt es nicht")
+        return 2
+    if len(backend) <= 1:
+        print("FEHLER: das letzte Backend bleibt — sonst wäre altair unbenutzbar")
+        return 2
+    del backend[alias]
+    if daten.get("default") == alias:
+        daten["default"] = sorted(backend)[0]
+    pfad.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"[OK] '{alias}' entfernt, Standard: {daten['default']}")
+    return 0
+
+
+def cmd_memory(args) -> int:
+    from altair import gedaechtnis, registry, vektoren
+    if args.aktion in (None, "list"):
+        conn = _db()
+        try:
+            vektoren.stand(conn)             # legt die Tabelle an, bevor sie abgefragt wird
+            zeilen = list(conn.execute(
+                "select n.id, n.text, n.bereich, n.chat_id, "
+                "(select count(*) from vektoren v where v.notiz_id = n.id) "
+                "from notizen n order by n.id"))
+            stand = vektoren.stand(conn)
+        finally:
+            conn.close()
+        print(f"{len(zeilen)} Fakt(en) — {stand['vektoren']} eingebettet "
+              f"({stand['dim']} Dimensionen, {stand['modell'] or '-'})")
+        for nid, text, bereich, chat_id, vek in zeilen:
+            herkunft = "global" if bereich == "global" else f"chat:{chat_id}"
+            print(f"  #{nid:<4} [{'V' if vek else ' '}] {herkunft:<14} {text[:90]}")
+        if not zeilen:
+            print("  (nichts — Fakten entstehen im Gespräch: 'ich heiße …', 'ich esse gern …')")
+        return 0
+
+    if args.aktion == "search":
+        frage = " ".join(args.text).strip()
+        if not frage:
+            print("FEHLER: wonach suchen? altair memory search \"was esse ich gern\"")
+            return 2
+        from altair.chat import _einbetter
+        einbetter = _einbetter()
+        conn = _db()
+        try:
+            block = gedaechtnis.block(conn, args.chat, frage, 4000, einbetter)
+            treffer = vektoren.aehnliche(conn, frage, (einbetter or {}).get("basis", ""),
+                                         (einbetter or {}).get("modell", "")) if einbetter else {}
+        finally:
+            conn.close()
+        print(f"Frage: {frage}")
+        print(f"Embeddings: {'ja (' + einbetter['modell'] + ')' if einbetter else 'nein — nur Stichwörter'}")
+        if treffer:
+            print("Vektor-Treffer:")
+            for nid, wert in sorted(treffer.items(), key=lambda kv: -kv[1])[:10]:
+                print(f"  #{nid:<4} {wert:.3f}")
+        print(f"Im Prompt landet:\n{block or '  (nichts)'}")
+        return 0
+
+    if args.aktion == "add":
+        text = " ".join(args.text).strip()
+        if not text:
+            print("FEHLER: was merken? altair memory add \"ich trinke keinen Kaffee\"")
+            return 2
+        from altair.chat import _einbetter
+        conn = _db()
+        try:
+            neu = gedaechtnis.ablegen(conn, text, args.chat,
+                                      "global" if args.global_ else "chat", _einbetter())
+            conn.commit()
+        finally:
+            conn.close()
+        print("[OK] gemerkt" if neu else "[INFO] kannte ich schon")
+        return 0
+
+    if args.aktion == "forget":
+        if not args.id and args.text:
+            try:
+                args.id = int(args.text[0])
+            except (TypeError, ValueError):
+                args.id = None
+        if not args.id:
+            print("FEHLER: welche ID? altair memory list zeigt sie")
+            return 2
+        conn = _db()
+        try:
+            vektoren.stand(conn)             # Tabelle sicherstellen, bevor gelöscht wird
+            cur = conn.execute("delete from notizen where id=?", (args.id,))
+            conn.execute("delete from vektoren where notiz_id=?", (args.id,))
+            conn.commit()
+            anzahl = cur.rowcount
+        finally:
+            conn.close()
+        print(f"[OK] {anzahl} Fakt(en) gelöscht" if anzahl else "[INFO] ID nicht gefunden")
+        return 0 if anzahl else 1
+
+    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (list, search, add, forget)")
+    return 2
+
+
+def cmd_chats(args) -> int:
+    if args.aktion in (None, "list"):
+        conn = _db()
+        try:
+            zeilen = list(conn.execute(
+                "select chat_id, count(*), max(ts) from verlauf group by chat_id "
+                "order by max(ts) desc"))
+        finally:
+            conn.close()
+        if not zeilen:
+            print("(keine Chats)")
+            return 0
+        import datetime
+        for chat_id, anzahl, ts in zeilen:
+            wann = datetime.datetime.fromtimestamp(ts).strftime("%d.%m.%Y %H:%M")
+            print(f"  {chat_id:<24} {anzahl:>5} Zeilen   zuletzt {wann}")
+        return 0
+
+    if args.aktion == "delete":
+        conn = _db()
+        try:
+            if args.all:
+                cur = conn.execute("delete from verlauf")
+                conn.execute("delete from chat_backend")
+                conn.commit()
+                print(f"[OK] alle Chats gelöscht ({cur.rowcount} Zeilen)")
+                return 0
+            if not args.name:
+                print("FEHLER: welcher Chat? altair chats delete ID (oder --all)")
+                return 2
+            cur = conn.execute("delete from verlauf where chat_id=?", (args.name,))
+            conn.execute("delete from chat_backend where chat_id=?", (args.name,))
+            conn.commit()
+            print(f"[OK] {cur.rowcount} Zeilen aus '{args.name}' gelöscht")
+            return 0
+        finally:
+            conn.close()
+
+    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (list, delete)")
+    return 2
+
+
+def cmd_config(args) -> int:
+    from altair import pfade
+    pfad = pfade.config_pfad()
+    if args.aktion == "pfad" or args.aktion is None:
+        print(f"Konfiguration: {pfad}")
+        print(f"Datenordner   : {pfade.daten_ordner(erzeugen=False)}")
+        print(f"Datenbank     : {pfade.db_pfad()}")
+        print(f"Schlüssel     : {pfade.keys_pfad()}")
+        return 0
+    if args.aktion == "zeigen":
+        if not pfad.exists():
+            print("(keine backends.json)")
+            return 0
+        daten = json.loads(pfad.read_text(encoding="utf-8"))
+        # Keys nie anzeigen, auch nicht "nur zur Kontrolle"
+        for eintrag in (daten.get("backends") or {}).values():
+            if eintrag.get("api_key"):
+                eintrag["api_key"] = "***"
+        print(json.dumps(daten, indent=2, ensure_ascii=False))
+        return 0
+    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (pfad, zeigen)")
+    return 2
+
+
+def cmd_version(args) -> int:
+    import platform
+    from altair import __version__, pfade
+    print(f"altair {__version__} | Python {platform.python_version()} | "
+          f"{platform.system()} {platform.release()}")
+    print(f"Datenordner: {pfade.daten_ordner(erzeugen=False)}")
+    return 0
+
+
+def cmd_update(args, root: Optional[Path] = None) -> int:
+    """Verbesserungen einspielen: nur in einer Git-Kopie, nur fast-forward, danach Tests."""
+    root = Path(root) if root else Path(__file__).resolve().parent.parent
+    if not (root / ".git").exists():
+        print("FEHLER: keine Git-Kopie — bitte das neue Zip entpacken oder das Repo klonen.")
+        return 2
+    print(f"[git] {root}")
+    remote = subprocess.run(["git", "remote"], cwd=root, capture_output=True, text=True)
+    if not (remote.stdout or "").strip():
+        print("FEHLER: kein Git-Remote eingetragen — wahrscheinlich eine Zip-Installation.")
+        print("        Update dann per neuem Zip, oder einmalig: "
+              "git remote add origin <repo-url> && git fetch")
+        return 2
+    holen = subprocess.run(["git", "pull", "--ff-only"], cwd=root, capture_output=True, text=True)
+    print(holen.stdout.strip() or holen.stderr.strip())
+    if holen.returncode != 0:
+        print("FEHLER: pull abgebrochen (lokale Änderungen?). Nichts verändert.")
+        return 1
+    print("[tests] laufen lassen …")
+    test = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "altair/tests",
+                           "-t", "."], cwd=root, capture_output=True, text=True)
+    letzte = (test.stderr or "").strip().splitlines()[-1:]
+    print("[tests] " + (" ".join(letzte) or "keine Ausgabe"))
+    if test.returncode != 0:
+        print("FEHLER: Tests rot — die neue Version ist da, aber prüfen lohnt sich.")
+        return 1
+    print("[OK] aktualisiert")
+    return 0
+
+
+# --------------------------------------------------------------------------- Gerüst
+
+def bauen() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="altair",
+        description="Schlanker Agent mit eigenem Backend: chatten und verwalten.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__.split("Rückgabewerte")[0])
+    unter = p.add_subparsers(dest="befehl")
+
+    c = unter.add_parser("chat", help="ein Turn oder ein Chat")
+    c.add_argument("chat", nargs="?", default="cli", help="Chat-ID (Standard: cli)")
+    c.add_argument("text", nargs="*", help="der Prompt")
+    c.add_argument("--backend", "-b", help="Backend-Alias")
+    c.add_argument("--verlauf-loeschen", action="store_true")
+    c.set_defaults(funktion=cmd_chat)
+
+    s = unter.add_parser("setup", help="Backend einrichten")
+    s.add_argument("--lokal", action="store_true")
+    s.add_argument("--cloud", action="store_true")
+    s.add_argument("--preset")
+    s.add_argument("--url")
+    s.add_argument("--model")
+    s.add_argument("--name")
+    s.add_argument("--key-env", dest="key_env")
+    s.add_argument("--zeigen", action="store_true")
+    s.set_defaults(funktion=cmd_setup)
+
+    d = unter.add_parser("doctor", help="Diagnose")
+    d.add_argument("--json", action="store_true")
+    d.set_defaults(funktion=cmd_doctor)
+
+    b = unter.add_parser("backend", help="Backends verwalten")
+    b.add_argument("aktion", nargs="?", choices=["list", "test", "add", "default", "remove"])
+    b.add_argument("name", nargs="?")
+    b.add_argument("--url")
+    b.add_argument("--model")
+    b.add_argument("--key-env", dest="key_env")
+    b.add_argument("--lokal", action="store_true")
+    b.set_defaults(funktion=cmd_backend)
+
+    m = unter.add_parser("memory", help="Gedächtnis ansehen und korrigieren")
+    m.add_argument("aktion", nargs="?", choices=["list", "search", "add", "forget"])
+    m.add_argument("text", nargs="*")
+    m.add_argument("--chat", "-c", default="cli")
+    m.add_argument("--id", type=int)
+    m.add_argument("--global", dest="global_", action="store_true",
+                   help="Fakt gilt in allen Chats")
+    m.set_defaults(funktion=cmd_memory)
+
+    ch = unter.add_parser("chats", help="Chats ansehen und löschen")
+    ch.add_argument("aktion", nargs="?", choices=["list", "delete"])
+    ch.add_argument("name", nargs="?")
+    ch.add_argument("--all", action="store_true")
+    ch.set_defaults(funktion=cmd_chats)
+
+    cf = unter.add_parser("config", help="Konfiguration")
+    cf.add_argument("aktion", nargs="?", choices=["pfad", "zeigen"])
+    cf.set_defaults(funktion=cmd_config)
+
+    unter.add_parser("version", help="Version und Plattform").set_defaults(funktion=cmd_version)
+    unter.add_parser("update", help="git pull + Tests").set_defaults(funktion=cmd_update)
+
+    h = unter.add_parser("hilfe", help="diese Übersicht")
+    h.set_defaults(funktion=lambda a: (print(__doc__), 0)[1])
+    return p
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    konsole.utf8()
+    konsole.verlange_python()
+    werte = list(sys.argv[1:] if argv is None else argv)
+    if not werte:                                   # ohne Argument: Chat/Assistent
+        return cmd_chat(argparse.Namespace(chat="cli", text=[], backend=None,
+                                           verlauf_loeschen=False))
+    if werte[0] in ("-h", "--help", "help"):
+        bauen().print_help()
+        return 0
+    if werte[0] not in BEFEHLE:                     # Kurzform: altair "Sag nur: ok"
+        alias, chat_id, loeschen = None, "cli", False
+        while werte and werte[0].startswith("-"):    # Altaufrufe weiter unterstützen
+            if werte[0] == "--backend" and len(werte) > 1:
+                alias, werte = werte[1], werte[2:]
+            elif werte[0] == "--chat" and len(werte) > 1:
+                chat_id, werte = werte[1], werte[2:]
+            elif werte[0] == "--verlauf-loeschen":
+                loeschen, werte = True, werte[1:]
+            else:
+                break
+        return cmd_chat(argparse.Namespace(chat=chat_id, text=werte, backend=alias,
+                                           verlauf_loeschen=loeschen))
+    args = bauen().parse_args(werte)
+    if not getattr(args, "funktion", None):
+        bauen().print_help()
+        return 2
+    return int(args.funktion(args) or 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

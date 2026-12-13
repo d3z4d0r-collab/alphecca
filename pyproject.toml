@@ -1,6 +1,6 @@
 [project]
-name = "dotore"
-description = "Schlanker Chat-Agent ohne eigenes Modell: nutzt dein Backend, lokal oder Cloud."
+name = "altair-agent"
+description = "Schlanker Chat-Agent ohne eigenes Modell: eigenes Backend, Vektorgedächtnis lokal, CLI."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -16,10 +16,10 @@ dependencies = []
 dynamic = ["version"]
 
 [project.scripts]
-dotore = "dotore.__main__:main"
+altair = "altair.__main__:main"
 
 [project.optional-dependencies]
-# Absichtlich leer: dotore braucht nur die Standardbibliothek.
+# Absichtlich leer: altair braucht nur die Standardbibliothek.
 dev = []
 
 [build-system]
@@ -27,7 +27,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["dotore"]
+packages = ["altair"]
 
 [tool.setuptools.dynamic]
-version = { attr = "dotore.__version__" }
+version = { attr = "altair.__version__" }

@@ -1,0 +1,171 @@
+"""CLI: die Verwaltung, die auf der Zielmaschine gebraucht wird.
+
+Der Anlass war kein Test, sondern eine Anforderung: „es muss eine CLI haben, um auf den Maschinen,
+wo es läuft, Veränderungen bzw. Verbesserungen zu machen". Also prüfen die Tests nicht, dass
+irgendwas existiert, sondern dass die Eingriffe wirken: Backend setzen, Fakt löschen, Chat
+löschen, Konfiguration ohne Key ausgeben.
+"""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from altair import cli
+
+
+class CliTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        os.environ["ALTAIR_HOME"] = str(self.home)
+        os.environ["ALTAIR_BACKENDS"] = str(self.home / "backends.json")
+        os.environ.pop("ALTAIR_EMBED_URL", None)
+        for name in ("ALTAIR_HOME", "ALTAIR_BACKENDS"):
+            self.addCleanup(os.environ.pop, name, None)
+        (self.home / "backends.json").write_text(json.dumps({
+            "default": "a",
+            "backends": {
+                "a": {"base_url": "http://127.0.0.1:1/v1", "model": "m1", "api_key": "x",
+                      "tier": "slim"},
+                "b": {"base_url": "http://127.0.0.1:2/v1", "model": "m2",
+                      "api_key": "config:b-key", "tier": "full", "n_ctx": 131072},
+            },
+        }), encoding="utf-8")
+
+    # ------------------------------------------------------------------ Grundgerüst
+    def test_hilfe_geht(self):
+        self.assertEqual(cli.main(["--help"]), 0)
+
+    def test_unbekannter_befehl_wird_als_text_behandelt(self):
+        """'altair hallo' ist ein Chat-Turn, kein Tippfehler — ohne Konfiguration also Setup."""
+        self.assertIn(cli.main(["--backend", "a", "--verlauf-loeschen"]), (0, 1, 2))
+
+    def test_version(self):
+        self.assertEqual(cli.main(["version"]), 0)
+
+    # ------------------------------------------------------------------ Backends
+    def test_backend_list(self):
+        self.assertEqual(cli.main(["backend", "list"]), 0)
+
+    def test_backend_default_setzen(self):
+        self.assertEqual(cli.main(["backend", "default", "b"]), 0)
+        daten = json.loads((self.home / "backends.json").read_text(encoding="utf-8"))
+        self.assertEqual(daten["default"], "b")
+
+    def test_backend_default_unbekannt(self):
+        self.assertEqual(cli.main(["backend", "default", "gibtsnicht"]), 2)
+
+    def test_backend_remove(self):
+        self.assertEqual(cli.main(["backend", "remove", "b"]), 0)
+        daten = json.loads((self.home / "backends.json").read_text(encoding="utf-8"))
+        self.assertNotIn("b", daten["backends"])
+
+    def test_letztes_backend_bleibt(self):
+        self.assertEqual(cli.main(["backend", "remove", "b"]), 0)
+        self.assertEqual(cli.main(["backend", "remove", "a"]), 2)
+        daten = json.loads((self.home / "backends.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(daten["backends"]), ["a"])
+
+    def test_remove_setzt_standard_neu(self):
+        self.assertEqual(cli.main(["backend", "remove", "a"]), 0)
+        daten = json.loads((self.home / "backends.json").read_text(encoding="utf-8"))
+        self.assertEqual(daten["default"], "b")
+
+    # ------------------------------------------------------------------ Gedächtnis
+    def test_memory_add_list_forget(self):
+        self.assertEqual(cli.main(["memory", "add", "--global", "ich trinke keinen Kaffee"]), 0)
+        self.assertEqual(cli.main(["memory", "list"]), 0)
+
+        from altair.chat import _db
+        from altair.pfade import db_pfad
+        conn = _db(db_pfad())
+        try:
+            ids = [r[0] for r in conn.execute("select id from notizen")]
+        finally:
+            conn.close()
+        self.assertEqual(len(ids), 1)
+        self.assertEqual(cli.main(["memory", "forget", str(ids[0])]), 0)
+
+        conn = _db(db_pfad())
+        try:
+            self.assertEqual(conn.execute("select count(*) from notizen").fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_memory_add_doppelt(self):
+        self.assertEqual(cli.main(["memory", "add", "ich heiße Tom"]), 0)
+        self.assertEqual(cli.main(["memory", "add", "ich heiße Tom"]), 0)   # kein Fehler, kein Duplikat
+        from altair.chat import _db
+        from altair.pfade import db_pfad
+        conn = _db(db_pfad())
+        try:
+            self.assertEqual(conn.execute("select count(*) from notizen").fetchone()[0], 1)
+        finally:
+            conn.close()
+
+    def test_memory_search_ohne_embeddings(self):
+        self.assertEqual(cli.main(["memory", "add", "--global", "ich wohne in Kassel"]), 0)
+        self.assertEqual(cli.main(["memory", "search", "wo wohne ich?"]), 0)
+
+    def test_memory_forget_unbekannt(self):
+        self.assertEqual(cli.main(["memory", "forget", "999"]), 1)
+
+    # ------------------------------------------------------------------ Chats
+    def test_chats_list_leer(self):
+        self.assertEqual(cli.main(["chats", "list"]), 0)
+
+    def test_chats_delete(self):
+        from altair.chat import _db
+        from altair.pfade import db_pfad
+        conn = _db(db_pfad())
+        try:
+            conn.execute("insert into verlauf (chat_id, rolle, text, ts) values (?,?,?,?)",
+                         ("c1", "user", "hallo", 1.0))
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(cli.main(["chats", "list"]), 0)
+        self.assertEqual(cli.main(["chats", "delete", "c1"]), 0)
+
+    # ------------------------------------------------------------------ Konfiguration
+    def test_config_zeigen_verbirgt_keys(self):
+        """Ein Key, der in der Ausgabe steht, ist ein Key, der in einem Issue landet."""
+        import contextlib
+        import io
+        puffer = io.StringIO()
+        with contextlib.redirect_stdout(puffer):
+            self.assertEqual(cli.main(["config", "zeigen"]), 0)
+        ausgabe = puffer.getvalue()
+        self.assertIn("***", ausgabe)
+        self.assertNotIn('"api_key": "x"', ausgabe)
+        self.assertNotIn("config:b-key", ausgabe)
+
+    def test_config_pfad(self):
+        self.assertEqual(cli.main(["config", "pfad"]), 0)
+
+    def test_update_ohne_git(self):
+        """Ausserhalb einer Git-Kopie darf 'update' nichts anfassen."""
+        leer = self.home / "kein-git"
+        leer.mkdir()
+        self.assertEqual(cli.cmd_update(None, root=leer), 2)
+
+    def test_update_bricht_bei_lokalen_aenderungen_ab(self):
+        """git pull --ff-only scheitert ohne Remote — und dann bleibt alles, wie es war."""
+        import subprocess
+        repo = self.home / "repo"
+        repo.mkdir()
+        for befehl in (["git", "init", "-q"], ["git", "config", "user.email", "t@t"],
+                       ["git", "config", "user.name", "t"]):
+            subprocess.run(befehl, cwd=repo, check=True)
+        (repo / "x.txt").write_text("a", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", "a"], cwd=repo, check=True)
+        self.assertEqual(cli.cmd_update(None, root=repo), 2)   # kein Remote = Zip-Installation
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,5 +1,5 @@
 @echo off
-rem dotore starten — Windows 11. Kein Python installiert? Dann sagt es das deutlich.
+rem altair starten — Windows 11. Kein Python installiert? Dann sagt es das deutlich.
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
@@ -19,10 +19,10 @@ if not defined PY (
 )
 
 if "%~1"=="" (
-  echo [dotore] Telegram-Bridge startet. Token muss in DOTORE_TG_TOKEN stehen.
-  %PY% -m dotore.telegram
+  echo [altair] Telegram-Bridge startet. Token muss in ALTAIR_TG_TOKEN stehen.
+  %PY% -m altair.telegram
 ) else (
-  %PY% -m dotore %*
+  %PY% -m altair %*
 )
 if errorlevel 1 pause
 endlocal

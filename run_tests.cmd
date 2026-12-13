@@ -16,12 +16,12 @@ if not defined PY (
   exit /b 2
 )
 
-%PY% -m unittest discover -s dotore/tests -t . -v
+%PY% -m unittest discover -s altair/tests -t . -v
 if errorlevel 1 (
   echo TESTS ROT
   exit /b 1
 )
 echo.
 echo Doctor gegen das Standard-Backend:
-%PY% -m dotore.doctor
+%PY% -m altair.doctor
 endlocal
