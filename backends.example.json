@@ -1,5 +1,10 @@
 {
   "default": "lokal",
+  "einbetten": {
+    "base_url": "http://127.0.0.1:8085/v1",
+    "model": "qwen3-embed-0.6b",
+    "schwelle": 0.36
+  },
   "bild": {
     "comfy_url": "http://127.0.0.1:8188",
     "checkpoint": "",

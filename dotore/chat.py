@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from dotore import backend as backend_mod
 from dotore import budget as budget_mod
-from dotore import bilder, comfy, pfade, registry, tools
+from dotore import bilder, comfy, gedaechtnis as gedaechtnis_mod, pfade, registry, tools, vektoren
 
 # %LOCALAPPDATA%\dotore auf Windows, ~/.local/share/dotore auf Linux — nicht neben das Programm,
 # denn dort darf nach dem Entpacken oft nicht geschrieben werden.
@@ -69,12 +69,10 @@ def _db(pfad: Optional[Path] = None) -> sqlite3.Connection:
             id integer primary key autoincrement,
             chat_id text not null, rolle text not null, text text not null, ts real not null);
         create index if not exists idx_verlauf_chat on verlauf(chat_id, id);
-        create table if not exists notizen (
-            id integer primary key autoincrement,
-            chat_id text not null, text text not null, ts real not null);
         create table if not exists chat_backend (
             chat_id text primary key, alias text not null);
     """)
+    gedaechtnis_mod._tabelle(conn)          # notizen + Migration (Spalte "bereich")
     return conn
 
 
@@ -122,6 +120,31 @@ def _vorab_fakten(prompt: str, chat_id: str, chat: "Chat") -> str:
     return f"Bereits ermittelte Fakten (verbindlich, nicht neu raten): {wert}"
 
 
+def _einbetter() -> Optional[Dict[str, Any]]:
+    """Embedding-Endpunkt aus der Konfiguration — oder None (dann nur Stichwörter).
+
+    Bewusst optional: dotore läuft auch ohne, aber mit Endpunkt wird das Gedächtnis semantisch.
+    Die Rechnung passiert beim Nutzer (llama.cpp, LM Studio, Ollama, OpenRouter) — nie bei mir.
+    """
+    basis = (os.environ.get("DOTORE_EMBED_URL") or "").strip()
+    modell = (os.environ.get("DOTORE_EMBED_MODELL") or "").strip()
+    roh = None
+    if not basis:
+        try:
+            block = getattr(registry, "einbetten_block", lambda: {})()
+        except Exception:                                             # noqa: BLE001
+            block = {}
+        basis = str((block or {}).get("base_url") or "").strip()
+        modell = modell or str((block or {}).get("model") or "").strip()
+        roh = (block or {}).get("schwelle")
+    else:
+        roh = os.environ.get("DOTORE_EMBED_SCHWELLE")
+    if not basis:
+        return None
+    schwelle = float(roh) if roh not in (None, "") else None   # None = gemessener Standard
+    return {"basis": basis, "modell": modell or "embedding", "schwelle": schwelle}
+
+
 def _schaetzen(text: str) -> int:
     """Tokens schätzen, wenn das Backend keine usage liefert. Deutsch ≈ 3 Zeichen/Token."""
     return max(1, int(len(text) / 3))
@@ -146,6 +169,8 @@ class Chat:
         self.alias = (alias or registry.default()).strip().lower()
         self.db_pfad = Path(db_pfad) if db_pfad else DB_PFAD
         self._info: Optional[backend_mod.BackendInfo] = None
+        self._einbetter = _einbetter()
+        self._nachgeruestet = False
 
     # -- Backend und Budget ---------------------------------------------------------
     def eintrag(self) -> Dict[str, Any]:
@@ -174,30 +199,43 @@ class Chat:
         )
 
     # -- Speicher -------------------------------------------------------------------
-    def gedaechtnis(self, chat_id: str, max_zeichen: int) -> str:
-        conn = _db(self.db_pfad)
-        zeilen = [r[0] for r in conn.execute(
-            "select text from notizen where chat_id=? order by id desc limit 40", (chat_id,))]
-        conn.close()
-        if not zeilen:
-            return ""
-        block, laenge = [], 0
-        for z in zeilen:                                  # neueste zuerst, von unten auffüllen
-            if laenge + len(z) + 2 > max_zeichen:
-                break
-            block.append(z)
-            laenge += len(z) + 2
-        return "\n".join(reversed(block))
+    def gedaechtnis(self, chat_id: str, max_zeichen: int, prompt: str = "") -> str:
+        """Relevante Fakten im Deckel — nicht "die letzten 40 Zeilen".
 
-    def merken(self, chat_id: str, text: str) -> None:
-        text = (text or "").strip()
-        if not text:
-            return
+        Ohne prompt (Altaufrufe) wird nach Aktualität ausgewählt; mit prompt nach Relevanz
+        zur Frage. Globale Fakten (Name, Wohnort) gelten in jedem Chat.
+        """
         conn = _db(self.db_pfad)
-        conn.execute("insert into notizen (chat_id, text, ts) values (?,?,?)",
-                     (chat_id, text[:500], time.time()))
+        if self._einbetter and not self._nachgeruestet:
+            # Alte Notizen nachträglich einbetten — begrenzt, damit der Turn nicht wartet.
+            gedaechtnis_mod.nachruesten(conn, self._einbetter)
+            self._nachgeruestet = True
+        block = gedaechtnis_mod.block(conn, chat_id, prompt, max_zeichen, self._einbetter)
+        conn.close()
+        return block
+
+    def merken(self, chat_id: str, text: str, bereich: str = "chat") -> None:
+        conn = _db(self.db_pfad)
+        gedaechtnis_mod.ablegen(conn, text, chat_id, bereich, self._einbetter)
         conn.commit()
         conn.close()
+
+    def fakten_merken(self, chat_id: str, prompt: str) -> int:
+        """Nutzerfakten aus der Nachricht ziehen — musterhaft, ohne Modellaufruf.
+
+        Das ist der Unterschied zwischen "Gedächtnis wie in der Cloud" und "Gedächtnis, das
+        auch ohne Cloud funktioniert": Erkennung kostet nichts, also darf sie bei jedem Turn
+        laufen.
+        """
+        fakten = gedaechtnis_mod.fakten_aus(prompt)
+        if not fakten:
+            return 0
+        conn = _db(self.db_pfad)
+        neu = sum(1 for f in fakten
+                  if gedaechtnis_mod.ablegen(conn, f, chat_id, "global", self._einbetter))
+        conn.commit()
+        conn.close()
+        return neu
 
     def verlauf(self, chat_id: str, turns: int) -> List[Dict[str, str]]:
         conn = _db(self.db_pfad)
@@ -268,6 +306,9 @@ class Chat:
 
     # -- Der Turn -------------------------------------------------------------------
     def antworten(self, chat_id: str, prompt: str) -> Antwort:
+        # Fakten aus der Nachricht sichern, BEVOR der Turn läuft: dann gilt schon in diesem
+        # Turn, was der Nutzer gerade über sich gesagt hat.
+        self.fakten_merken(chat_id, prompt)
         # Bildwunsch: ehrlich erklären, was fehlt — kein Modellaufruf, keine Kosten,
         # und es funktioniert auch dann, wenn das Text-Backend gerade nicht antwortet.
         if bilder.bild_absicht(prompt):
@@ -279,7 +320,7 @@ class Chat:
         fakten = _vorab_fakten(prompt, chat_id, self)
         if fakten:
             system += f"\n\n{fakten}"
-        gedaechtnis = self.gedaechtnis(chat_id, k.budget.memory_chars)
+        gedaechtnis = self.gedaechtnis(chat_id, k.budget.memory_chars, prompt)
         if gedaechtnis:
             system += f"\n\nBekanntes über diesen Nutzer:\n{gedaechtnis}"
         if k.dialekt.get("system_falten"):

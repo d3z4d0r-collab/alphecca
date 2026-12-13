@@ -90,7 +90,26 @@ def drucken(d: dict) -> None:
         print(f"  WARNUNG      : {w}")
 
 
-def plattform() -> dict:
+def gedaechtnis() -> dict:
+    """Hat das Gedächtnis Vektoren? Diese Zeile entscheidet, ob "erinnert sich" stimmt."""
+    from dotore import registry, vektoren
+    block = registry.einbetten_block() or {}
+    basis = str(block.get("base_url") or "")
+    modell = str(block.get("model") or "")
+    erreichbar, meldung = vektoren.lage(basis) if basis else (False, "kein Endpunkt eingetragen")
+    daten = {"endpunkt": basis, "modell": modell, "erreichbar": erreichbar,
+             "meldung": meldung, "notizen": 0, "vektoren": 0, "dim": 0}
+    try:
+        from dotore.chat import _db
+        conn = _db(pfade.db_pfad())
+        daten.update(vektoren.stand(conn))
+        conn.close()
+    except Exception as exc:                                       # noqa: BLE001
+        daten["meldung"] = f"{meldung} (Bestand nicht lesbar: {exc})"
+    return daten
+
+
+def plattform() -> list:
     """Was ein Nutzer wissen muss, wenn "läuft nicht" kommt: System, Konsole, Ordner."""
     import platform
     try:
@@ -121,14 +140,20 @@ def main() -> int:
             print(f"FEHLER: {exc}")
             return 2
     if als_json:
-        print(json.dumps({"plattform": plattform(), "backends": ergebnisse},
-                         indent=2, ensure_ascii=False))
+        print(json.dumps({"plattform": plattform(), "gedaechtnis": gedaechtnis(),
+                          "backends": ergebnisse}, indent=2, ensure_ascii=False))
     else:
         p = plattform()
         print(f"[PLATTFORM] {p['os']} | Python {p['python']} | Konsole "
               f"{p['konsole']['stdout_encoding']} | tzdata {p['tzdata']}")
         print(f"[DATEN]     {p['datenordner']} "
               f"({'beschreibbar' if p['beschreibbar'] else 'NICHT BESCHREIBBAR'})")
+        g = gedaechtnis()
+        zustand = (f"Vektoren: {g['vektoren']}/{g['notizen']} Fakten eingebettet "
+                   f"({g['dim']} Dimensionen, {g['modell'] or '-'})"
+                   if g["erreichbar"] else
+                   f"Vektoren: keine — Gedächtnis arbeitet mit Stichwörtern ({g['meldung']})")
+        print(f"[GEDÄCHTNIS] {zustand}")
         for d in ergebnisse:
             drucken(d)
         tot = [d["alias"] for d in ergebnisse if not d.get("erreichbar")]

@@ -64,9 +64,19 @@ def default(pfad: Optional[Path] = None) -> str:
     return wunsch if wunsch in daten["backends"] else sorted(daten["backends"])[0]
 
 
-def api_key(eintrag_daten: Dict[str, Any]) -> str:
+def einbetten_block() -> Dict[str, Any]:
+    """Optionaler Block "einbetten" aus backends.json (Embedding-Endpunkt des Nutzers)."""
+    try:
+        daten = laden()
+    except RegistryFehler:
+        return {}
+    block = daten.get("einbetten")
+    return block if isinstance(block, dict) else {}
+
+
+def api_key(eintrag: Dict[str, Any]) -> str:
     """'config:FELD' oder 'env:NAME' — Klartext nur für lokale Endpunkte."""
-    angabe = str((eintrag_daten or {}).get("api_key") or "").strip()
+    angabe = str((eintrag or {}).get("api_key") or "").strip()
     if angabe.startswith("env:"):
         import os
         return os.environ.get(angabe.split(":", 1)[1], "")

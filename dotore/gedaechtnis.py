@@ -1,0 +1,222 @@
+"""Gedächtnis: Fakten behalten, wenn der Verlauf längst gekürzt ist — lokal, ohne Cloud.
+
+Der Unterschied zu dem, was dotore vorher hatte: Es wurden einfach die letzten 40 Notizen
+genommen. Das ist *kein* Gedächtnis, das ist ein Verlaufsrest. Zwei Dinge waren falsch:
+
+1. **Kein Auslöser.** Wer nichts explizit speichern ließ, hatte nichts gespeichert.
+2. **Keine Relevanz.** Bei 40 Notizen im Budget kamen die neuesten mit, obwohl die Frage sich
+   auf etwas von vor zehn Turns bezog.
+
+Jetzt gilt:
+
+- **Fakten werden erkannt**, wenn sie fallen („ich heiße …", „ich wohne in …", „ich mag …").
+  Rein musterhaft, **kein Modellaufruf, keine Kosten** — das ist der Punkt an „ohne Cloud".
+- **Fakten gelten global**, nicht pro Chat: der eigene Name ist im neuen Chat genauso wahr.
+- **Ausgewählt wird nach Relevanz** (Stichwort-Überlappung mit der aktuellen Frage) und
+  Aktualität, nicht nach Einfüge-Reihenfolge. Was nicht passt, kostet keine Tokens.
+- **Ein Deckel bleibt**: das Gedächtnis frisst nie das Fenster, das ist die andere Hälfte des
+  Arguments („nach 4 Turns ist Schluss").
+
+Grenze, ehrlich benannt: keine Embeddings, keine semantische Suche. Stichwörter und Muster.
+Für „wie heiße ich" und „was mag ich" reicht das; für „erinnere dich an das, was ich vor drei
+Wochen andeutete" nicht.
+"""
+from __future__ import annotations
+
+import re
+import sqlite3
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+from dotore import vektoren
+
+# Was ein Fakt ist: Aussagen über den Nutzer, die auch morgen noch stimmen.
+# Bewusst eng — „ich habe Hunger" ist kein Gedächtnis, „ich heiße D3ZZ" schon.
+FAKT_MUSTER: List[Tuple[re.Pattern, str]] = [
+    (re.compile(r"\bich hei(ß|ss)e\s+([A-ZÄÖÜ][\wäöüß\- ]{1,30})", re.I), "Name"),
+    (re.compile(r"\bmein name ist\s+([A-ZÄÖÜ][\wäöüß\- ]{1,30})", re.I), "Name"),
+    (re.compile(r"\bich bin\s+(\d{1,3})\s*(jahre|j\.?|jahr)\b", re.I), "Alter"),
+    (re.compile(r"\bich (wohne|lebe)\s+(in|bei)\s+([\wäöüß\- ]{2,30})", re.I), "Wohnort"),
+    (re.compile(r"\bich (arbeite|bin tätig)\s+(als|bei)\s+([\wäöüß\- ]{2,40})", re.I), "Beruf"),
+    (re.compile(r"\bich (mag|liebe|bevorzuge)\s+([\wäöüß\-, ]{2,50})", re.I), "Vorliebe"),
+    # „ich esse für mein Leben gern Ananas auf Pizza" — der häufigste Fall, und mein Muster
+    # kannte ihn nicht. Essen/Trinken/Hobby sind die Fakten, nach denen wirklich gefragt wird.
+    (re.compile(r"\bich (esse|trinke)\s+(für mein leben gern\s+|am liebsten\s+|sehr gern\s+|"
+                r"gern\s+|gerne\s+)([\wäöüß\-, ]{2,50})", re.I), "Essen/Trinken"),
+    (re.compile(r"\bmein lieblings\w+ ist\s+([\wäöüß\-, ]{2,50})", re.I), "Liebling"),
+    (re.compile(r"\bich (spiele|höre|lese|schaue|fahre)\s+(gern|gerne|am liebsten)\s+"
+                r"([\wäöüß\-, ]{2,50})", re.I), "Hobby"),
+    (re.compile(r"\bich (hasse|verabscheue)\s+([\wäöüß\-, ]{2,50})", re.I), "Abneigung"),
+    (re.compile(r"\bich (spreche|nutze|lern(e)?)\s+(deutsch|englisch|python|javascript|"
+                r"rust|go|c\+\+|java|typescript)\b", re.I), "Sprache/Werkzeug"),
+    (re.compile(r"\b(meine|mein)\s+(frau|mann|freundin|freund|hund|katze|kind|kinder|auto|"
+                r"projekt|firma|chef)\s+(heißt|ist)\s+([\wäöüß\- ]{2,40})", re.I), "Bezug"),
+    (re.compile(r"\bich (rauche|trinke)\s+(nicht|keinen|kein|keine)\b", re.I), "Gewohnheit"),
+]
+
+# Wörter, die bei der Relevanz nichts aussagen.
+STOPP = {
+    "der", "die", "das", "und", "oder", "aber", "ich", "du", "er", "sie", "es", "wir", "ihr",
+    "ist", "sind", "war", "hat", "habe", "haben", "ein", "eine", "einen", "nicht", "mit", "von",
+    "für", "auf", "aus", "bei", "was", "wie", "wer", "wo", "wann", "warum", "bitte", "mal",
+    "mir", "mich", "dir", "dich", "auch", "noch", "schon", "nur", "dass", "wenn", "dann",
+    "the", "and", "you", "for", "with", "this", "that", "what", "how",
+}
+
+
+def _woerter(text: str) -> set:
+    return {w for w in re.findall(r"[\wäöüß]{3,}", (text or "").lower()) if w not in STOPP}
+
+
+# Nach einem Komma schreibt niemand das "ich" noch einmal: "ich heiße Tom, wohne in Köln,
+# esse gern Pizza". Ohne das ergänzte Subjekt wäre nur der erste Fakt erkannt worden.
+VERB_OHNE_ICH = re.compile(
+    r"^(wohne|lebe|bin|hei(ß|ss)e|esse|trinke|spiele|h(ö|oe)re|lese|arbeite|mag|liebe|hasse|"
+    r"rauche|bevorzuge)\b", re.I)
+
+
+def fakten_aus(text: str) -> List[str]:
+    """Nutzerfakten aus einer Nachricht ziehen. Mehrere möglich, Duplikate raus."""
+    gefunden: List[str] = []
+    for satz in re.split(r"(?<=[.!?;])\s+|\n+|,\s+", text or ""):
+        satz = satz.strip()
+        if not satz or len(satz) > 300:
+            continue
+        if VERB_OHNE_ICH.match(satz):                 # "wohne in Kassel" -> "ich wohne in Kassel"
+            satz = "ich " + satz
+        for muster, art in FAKT_MUSTER:
+            for treffer in muster.finditer(satz):
+                fakt = f"{art}: {treffer.group(0).strip(' .,;:')}"
+                if fakt not in gefunden:
+                    gefunden.append(fakt)
+    return gefunden
+
+
+def relevanz(note: str, prompt: str) -> float:
+    """Wie gut passt eine Notiz zur Frage? Stichwort-Überlappung, plus kleiner Frische-Bonus."""
+    w_frage = _woerter(prompt)
+    w_note = _woerter(note)
+    if not w_frage or not w_note:
+        return 0.0
+    treffer = len(w_frage & w_note)
+    return treffer / (len(w_frage) ** 0.5)
+
+
+def _tabelle(conn: sqlite3.Connection) -> None:
+    conn.execute("""
+        create table if not exists notizen (
+            id integer primary key autoincrement,
+            chat_id text not null, text text not null, ts real not null)""")
+    spalten = {r[1] for r in conn.execute("pragma table_info(notizen)")}
+    if "bereich" not in spalten:                     # Migration alter Installationen
+        conn.execute("alter table notizen add column bereich text default 'chat'")
+    conn.execute("create index if not exists idx_notizen_chat on notizen(chat_id, id)")
+
+
+def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "chat",
+            einbetter: Optional[Dict[str, Any]] = None) -> bool:
+    """Notiz speichern (nicht doppelt) — und gleich einbetten, wenn ein Endpunkt da ist."""
+    text = (text or "").strip()
+    if not text:
+        return False
+    bereits = conn.execute(
+        "select 1 from notizen where text=? and bereich=? and (chat_id=? or bereich='global') "
+        "limit 1", (text[:500], bereich, chat_id)).fetchone()
+    if bereits:
+        return False
+    jetzt = time.time()
+    cur = conn.execute("insert into notizen (chat_id, text, ts, bereich) values (?,?,?,?)",
+                       (chat_id, text[:500], jetzt, bereich))
+    if einbetter:
+        vektor = vektoren.einbetten([text], einbetter.get("basis", ""),
+                                    einbetter.get("modell", ""))
+        if vektor:
+            vektoren.speichern(conn, int(cur.lastrowid), vektor[0],
+                               einbetter.get("modell", ""), jetzt)
+    return True
+
+
+def nachruesten(conn: sqlite3.Connection, einbetter: Dict[str, Any], max_n: int = 60) -> int:
+    """Alte Notizen ohne Vektor nachträglich einbetten. Begrenzt, damit der Start schnell bleibt."""
+    if not einbetter:
+        return 0
+    vektoren._tabelle(conn)                    # Tabelle erst anlegen, dann joinen
+    fehlend = list(conn.execute(
+        "select n.id, n.text from notizen n left join vektoren v on v.notiz_id = n.id "
+        "where v.notiz_id is null order by n.id desc limit ?", (max_n,)))
+    if not fehlend:
+        return 0
+    vektoren_liste = vektoren.einbetten([t for _, t in fehlend], einbetter.get("basis", ""),
+                                        einbetter.get("modell", ""))
+    if not vektoren_liste:
+        return 0
+    for (notiz_id, _), vek in zip(fehlend, vektoren_liste):
+        vektoren.speichern(conn, int(notiz_id), vek, einbetter.get("modell", ""))
+    return len(vektoren_liste)
+
+
+def _zeilen(conn: sqlite3.Connection, chat_id: str) -> List[str]:
+    """Alle Notizen, die diesen Chat betreffen: globale plus die eigenen."""
+    return [r[0] for r in conn.execute(
+        "select text from notizen where bereich='global' or chat_id=? order by id desc",
+        (chat_id,))]
+
+
+def block(conn: sqlite3.Connection, chat_id: str, prompt: str, max_zeichen: int,
+          einbetter: Optional[Dict[str, Any]] = None) -> str:
+    """Der Gedächtnisblock für diesen Turn.
+
+    Hybrid, wie er sich in der Praxis bewährt hat: **Stichwörter zuerst** (billig, exakt, kein
+    Modell nötig), dann **Vektoren** für das, was anders formuliert ist („was esse ich gern" →
+    „ich liebe Ananas auf Pizza"). Ohne Bezug wird nichts mitgeschickt; der Deckel ist hart.
+    """
+    if max_zeichen <= 0:
+        return ""
+    zeilen = list(conn.execute(
+        "select id, text from notizen where bereich='global' or chat_id=? order by id desc",
+        (chat_id,)))
+    if not zeilen:
+        return ""
+
+    # 1) Stichwort-Treffer, nach Überlappung sortiert
+    treffer: List[Tuple[float, int, str]] = []
+    for notiz_id, text in zeilen:
+        r = relevanz(text, prompt)
+        if r > 0:
+            treffer.append((r, -int(notiz_id), text))
+    treffer.sort(reverse=True)
+    gewaehlt: List[str] = [t for _, _, t in treffer]
+
+    # 2) Semantische Treffer ergänzen, die über Stichwörter nicht gefunden wurden
+    if einbetter and prompt.strip():
+        try:
+            aehnlich = vektoren.aehnliche(conn, prompt, einbetter.get("basis", ""),
+                                          einbetter.get("modell", ""),
+                                          einbetter.get("schwelle"))
+        except Exception:                                          # noqa: BLE001
+            aehnlich = {}
+        if aehnlich:
+            texte = {int(nid): text for nid, text in zeilen}
+            for notiz_id, _wert in sorted(aehnlich.items(), key=lambda kv: -kv[1]):
+                text = texte.get(int(notiz_id))
+                if text and text not in gewaehlt:
+                    gewaehlt.append(text)
+
+    # 3) Deckel: was nicht passt, kostet nichts
+    block_zeilen: List[str] = []
+    laenge = 0
+    for text in gewaehlt:
+        if laenge + len(text) + 2 > max_zeichen:
+            continue
+        block_zeilen.append(text)
+        laenge += len(text) + 2
+    return "\n".join(block_zeilen)
+
+
+def gedaechtnis_zeile(conn: sqlite3.Connection, chat_id: str) -> Dict[str, int]:
+    """Für Diagnose: wie viele Fakten gibt es, wie viele gelten global?"""
+    gesamt = conn.execute("select count(*) from notizen").fetchone()[0]
+    global_ = conn.execute("select count(*) from notizen where bereich='global'").fetchone()[0]
+    eigen = conn.execute("select count(*) from notizen where chat_id=? and bereich='chat'",
+                         (chat_id,)).fetchone()[0]
+    return {"gesamt": gesamt, "global": global_, "chat": eigen}

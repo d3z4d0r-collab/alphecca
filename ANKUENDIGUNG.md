@@ -7,17 +7,38 @@ Alles hier ist belegbar. Die Zahlen stammen aus dem Repository (73 Tests, ~2 100
 
 ## In einem Satz
 
-> **Ein Agent in rund 60 KB, der kein Modell mitbringt — er nimmt dein Backend, rechnet mit
-> dessen Kontextfenster und sagt, was er nicht kann.**
+> **Ein Agent in rund 60 KB, der kein Modell mitbringt: er nimmt dein Backend, merkt sich
+> Fakten über dich mit Vektoren auf deiner eigenen Maschine, geht sparsam mit Tokens um — und
+> sagt, was er nicht kann.**
 
 ## Womit es punktet (und warum das für Leute zählt, die schon ein Modell fahren)
 
-**1. Es passt sich dem Fenster an, statt es zu sprengen.**
-Die meisten Agenten gehen von 128k aus und schicken ein Dutzend Werkzeug-Schemas mit. Auf einem
-8k-Modell — also dem, was die meisten lokal fahren — endet das im abgerissenen Turn. dotore misst
-das Fenster und staffelt: unter 8k keine Werkzeuge, 8k → 3 Werkzeuge und 4 Turns, 65k → 8 Turns
-und mehr Gedächtnis. Das ist der Unterschied zwischen „läuft" und „läuft nicht", und es ist die
-eine Eigenschaft, die man in 10 Sekunden nachprüfen kann (`python -m dotore.doctor`).
+**1. Es erinnert sich — mit Vektoren, ohne Cloud.**
+Fakten werden im Gespräch erkannt („ich heiße …", „ich esse gern …") und als Embedding abgelegt.
+Gerechnet wird auf **deiner** Maschine: llama.cpp, LM Studio, Ollama und OpenRouter bieten alle
+`/v1/embeddings`. Kein Honcho-Konto, kein Cloud-Abo, keine Datenübertragung an Dritte. Abgerufen
+wird hybrid: Stichwörter zuerst (billig und exakt), dann semantisch für alles, was anders
+formuliert ist.
+
+Gemessen an qwen3-embed-0.6b und einem Gemma-4-26B, beide lokal:
+
+| Frage | gefunden | Weg |
+|---|---|---|
+| „Was esse ich gern?" | Ananas auf Pizza | Stichwort + Vektor |
+| „In welcher Stadt lebe ich?" | Kassel | **nur Vektor** (kein gemeinsames Wort) |
+| „Womit beschäftige ich mich gern?" | Schach mit meinem Sohn | **nur Vektor** |
+| „Erklär mir Bitcoins" | nichts | — |
+
+Die Schwelle ist gemessen, nicht geraten: ohne Query-Instruktion überlappen Treffer (ab 0,367) und
+Rauschen (bis 0,463) — jede feste Zahl wäre Willkür. Mit der Qwen3-Instruktion trennt es sauber
+(Rauschen ≤ 0,342, Treffer ab 0,378), deshalb steht sie bei 0,36 im Code.
+
+**2. Es geht sparsam mit Tokens um — damit es nicht nach vier Turns endet.**
+Der Gedächtnisblock kostet rund **35 Tokens pro Turn** statt eines Profil-Prompts mit 2 000.
+Werkzeuge, Verlauf und Gedächtnis wachsen mit dem Fenster: unter 8k keine Werkzeuge, 8k → 3
+Werkzeuge und 4 Turns, 65k → 8 Turns und mehr Platz. Gemessen nach 30 Turns Rauschen: Verlauf auf
+8 Zeilen gekürzt, die Fakten weiterhin abrufbar. Ein echter Turn gegen ein 26B-Modell:
+`[TURN] 1 Aufruf | 322 in / 6 out`.
 
 **2. Es sagt Nein, statt zu erfinden.**
 Ein Bildwunsch ohne Bildquelle kostet **0 Tokens** und liefert einen Satz, der erklärt, was fehlt.
@@ -55,6 +76,8 @@ Die Wahl hängt am Chat, nicht am Programm.
 | Telegram-Bridge | nie live gegen die Telegram-API gelaufen (eigener BotFather-Token nötig) |
 | Windows-Paket | Python muss installiert sein; Embeddable-Zip fehlt noch |
 | Mehr als 128k Kontext | Budget rechnet bis 262k, gefahren wurde bis 65k |
+| Fakten nur auf Deutsch | Muster für deutsche Aussagen; englische Sätze werden nicht erkannt |
+| Embedding-Qualität | mit qwen3-embed-0.6b gemessen; andere Modelle brauchen eine andere `schwelle` |
 
 Diese Ehrlichkeit ist Teil des Punkts: eine Testversion, die ihre Lücken kennt, kostet weniger
 Zeit als eine, die sie versteckt.
@@ -86,9 +109,15 @@ no-dependencies  comfyui  self-hosted  german
 >
 > Was ihn von „noch ein Wrapper" unterscheidet:
 >
-> **Er rechnet mit deinem Kontextfenster.** Ein 8k-Modell bekommt 3 Werkzeuge und 4 Verlaufs-Turns,
-> ein 65k-Modell 8 Turns und mehr Gedächtnis, unter 8k gar keine Werkzeuge. Die meisten Agenten
-> schicken ein Dutzend Werkzeug-Schemas und zerlegen damit jedes kleine Modell.
+> **Er erinnert sich — mit Vektoren, auf deiner Maschine.** „Ich heiße D3ZZ, wohne in Kassel, esse
+> gern Ananas auf Pizza" → drei Fakten, eingebettet über `/v1/embeddings` deines eigenen Backends.
+> Danach findet „In welcher Stadt lebe ich?" die Antwort, obwohl kein Wort übereinstimmt. Kein
+> Cloud-Dienst, kein Abo. Ohne Embedding-Endpunkt arbeitet es mit Stichwörtern und sagt das auch.
+>
+> **Er ist sparsam genug, dass es nicht nach vier Turns endet.** Der Gedächtnisblock kostet rund
+> 35 Tokens pro Turn statt 2 000; Werkzeuge und Verlauf wachsen mit dem Fenster (8k → 3 Werkzeuge,
+> 4 Turns; 65k → 8 Turns; unter 8k gar keine Werkzeuge). Nach 30 Turns ist der Verlauf gekürzt,
+> die Fakten sind noch da.
 >
 > **Er sagt Nein, statt zu erfinden.** Frag nach einem Bild ohne ComfyUI: null Tokens, ein Satz,
 > der erklärt, was fehlt. Frag nach der Uhrzeit: wird vorab ermittelt statt geraten. Unbekannter
@@ -110,10 +139,11 @@ no-dependencies  comfyui  self-hosted  german
 
 ## Ankündigungstext, kurz (X/Mastodon/Chat)
 
-> dotore: Agent in rund 60 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/OpenRouter,
-> staffelt Werkzeuge und Gedächtnis nach dem, was dein Fenster trägt (8k → 3 Tools, 4 Turns), und
-> sagt Nein statt zu erfinden (Bildwunsch ohne ComfyUI = 0 Tokens, eine Erklärung). Nur
-> Standardbibliothek, 73 Tests, Linux + Windows. Testet es mit euren kleinen Modellen: <link>
+> dotore: Agent in rund 60 KB, kein Modell im Paket. Nimmt dein llama.cpp/Ollama/LM Studio/
+> OpenRouter, merkt sich Fakten mit Vektoren auf deiner eigenen Maschine (≈35 Tokens pro Turn statt
+> 2 000), staffelt Werkzeuge und Verlauf nach dem Fenster (8k → 3 Tools, 4 Turns) und sagt Nein
+> statt zu erfinden (Bildwunsch ohne ComfyUI = 0 Tokens, eine Erklärung). Nur Standardbibliothek,
+> Linux + Windows. Testet es mit euren kleinen Modellen: <link>
 
 ---
 

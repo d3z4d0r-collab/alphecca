@@ -12,13 +12,20 @@ llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/com
 
 Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
 
-- **Es rechnet mit deinem Fenster.** Ein 8k-Backend bekommt 3 Werkzeuge, 400 Zeichen Gedächtnis
-  und 4 Verlaufs-Turns; ein 65k-Backend 600 Zeichen und 8 Turns; unter 8k gar keine Werkzeuge.
-  Kein abgerissener Turn, weil 25 Werkzeug-Schemas in ein kleines Fenster gequetscht werden.
+- **Gedächtnis mit Vektoren — gerechnet auf deiner Maschine.** Fakten werden beim Reden erkannt
+  („ich heiße …", „ich esse gern …") und als Embedding abgelegt; die Einbettung rechnet dein
+  eigener Endpunkt (`/v1/embeddings`: llama.cpp, LM Studio, Ollama, OpenRouter). Abgerufen wird
+  hybrid — Stichwörter zuerst, dann semantisch, damit „Was esse ich gern?" auch „Ananas auf
+  Pizza" findet, wenn kein Wort übereinstimmt. Kein Cloud-Dienst, kein Abo, kein Honcho-Konto.
+- **Sparsam genug, dass es nicht nach vier Turns endet.** Der Gedächtnisblock kostet rund
+  **35 Tokens pro Turn**, nicht 2 000; Werkzeuge und Verlauf wachsen mit dem Fenster
+  (8k → 3 Werkzeuge/4 Turns, 65k → 8 Turns, unter 8k gar keine Werkzeuge). Gemessen: nach
+  30 Turns ist der Verlauf gekürzt, die Fakten sind noch da.
 - **Es sagt Nein, statt zu erfinden.** „Mach mir ein Bild" ohne ComfyUI → ein Satz, der erklärt,
   was fehlt — 0 Tokens verbraucht. Zeitfragen werden vorab ermittelt, nicht aus dem Verlauf
   geraten. Unbekannter Preis → „Preis unbekannt" statt 0,00 €.
-- **Jeder Turn hat eine Quittung.** `[TURN] 1 Aufruf(e) | 285 in / 2 out | 0.00 ct`
+
+Jeder Turn hat eine Quittung: `[TURN] 1 Aufruf(e) | 322 in / 6 out | 0.00 ct`
 
 Keine Oberfläche (dafür gibt es Open WebUI), kein Modelllader (dafür Ollama), kein Framework.
 Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standardbibliothek.
@@ -280,6 +287,37 @@ pipx install .             # gibt den Befehl "dotore"
 python -m dotore "Sag nur: ok"
 ```
 
+## Gedächtnis einrichten
+
+Vektoren brauchen einen Embedding-Endpunkt. Ohne ihn läuft dotore weiter, erinnert sich dann aber
+nur über Stichwörter — der Doctor sagt es dir:
+
+```
+[GEDÄCHTNIS] Vektoren: 12/12 Fakten eingebettet (1024 Dimensionen, qwen3-embed-0.6b)
+[GEDÄCHTNIS] Vektoren: keine — Gedächtnis arbeitet mit Stichwörtern (kein Endpunkt eingetragen)
+```
+
+```json
+"einbetten": {
+  "base_url": "http://127.0.0.1:8085/v1",
+  "model": "qwen3-embed-0.6b",
+  "schwelle": 0.36
+}
+```
+
+Die Schwelle ist **gemessen**, nicht geraten: mit der Qwen3-Query-Instruktion liegen Treffer ab
+0,38 und Rauschen bis 0,34 — deshalb 0,36. Andere Modelle kennen die Instruktion nicht; dort gilt
+der konservative Standard 0,55, und `schwelle` ist der Regler.
+
+Gemessenes Verhalten (qwen3-embed-0.6b + Gemma-4-26B, lokal):
+
+| Frage | gefunden | Weg |
+|---|---|---|
+| „Was esse ich gern?" | Ananas auf Pizza | Stichwort + Vektor |
+| „In welcher Stadt lebe ich?" | Kassel | Vektor (kein gemeinsames Wort) |
+| „Womit beschäftige ich mich gern?" | Schach mit meinem Sohn | Vektor |
+| „Erklär mir Bitcoins" | nichts | — |
+
 ## Was es (noch) nicht kann — ehrlich
 
 Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
@@ -291,6 +329,8 @@ Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
 | **Windows-Paket** | Python muss installiert sein; Embeddable-Python-Zip ist noch nicht gebaut |
 | **Ein Backend pro Chat** | kein Multi-Agenten-Betrieb, keine parallelen Werkzeugketten |
 | **Keine Datei-/Shell-/SQL-Werkzeuge** | Absicht: ein Agent mit Shell-Rechten, den Fremde installieren, ist eine Haftung |
+| **Fakten nur auf Deutsch** | die Muster sind deutsche Aussagen; englische Sätze werden nicht erkannt |
+| **Keine Zusammenfassung alter Turns** | der Verlauf wird gekürzt, nicht verdichtet |
 
 ## Datenschutz
 
