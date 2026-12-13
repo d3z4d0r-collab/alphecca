@@ -43,22 +43,25 @@ class Budget:
 def budget_fuer(n_ctx: Optional[int], tier: str = "slim") -> Budget:
     """Fenster -> Budget. Unbekanntes Fenster wird wie 8k behandelt, nicht wie 128k."""
     fenster = int(n_ctx or 8192)
+    # Tier ist eine KOSTENENTSCHEDUNG: slim bleibt knapp, auch wenn das Fenster riesig ist.
+    # Der Deckel gilt in jedem Zweig — sonst bekaeme ein 65k-Backend weniger Gedaechtnis
+    # als ein 16k-Backend, und das sieht nach Fehler aus (weil es einer war).
+    deckel = 1600 if tier == "full" else 600
 
     if fenster < 8000:
         return Budget(fenster, tier, 200, 800, 2, 0,
                       "zu klein: kein Werkzeugbetrieb, nur Chat")
     if fenster < 16000:
-        return Budget(fenster, tier, 400, 1600, 4, 3,
+        return Budget(fenster, tier, min(deckel, 400), 1600, 4, 3,
                       "knapp: drei Werkzeuge, kurzes Gedächtnis")
     if fenster < 32000:
-        return Budget(fenster, tier, 800, 3000, 6, 8,
+        return Budget(fenster, tier, min(deckel, 800), 3000, 6, 8,
                       "brauchbar: acht Werkzeuge")
 
     frei = fenster - SYSTEM_TOKENS - ANTWORT_TOKENS
     turns = 8 if fenster >= 32768 else 6
     verlauf = turns * 320                      # grobe Schätzung pro Turn (Prompt + Antwort)
     platz_fuer_gedaechtnis = max(0, frei - verlauf)
-    deckel = 1600 if tier == "full" else 600   # Tier ist eine Kostenentscheidung, keine Kapazität
     memory = max(200, min(deckel, int(platz_fuer_gedaechtnis * 0.5 * ZEICHEN_JE_TOKEN)))
     digest = max(1200, min(8000, int(platz_fuer_gedaechtnis * 0.4 * ZEICHEN_JE_TOKEN)))
     werkzeuge = 25 if tier == "full" else 8

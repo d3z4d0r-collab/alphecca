@@ -1,11 +1,27 @@
 # dotore
 
-Der Agent, der ein **fremdes Backend** annimmt. Kein Modell im Paket, keine GPU-Erkennung,
-kein Download: du bringst deinen Server mit, dotore prüft ihn und stellt sich darauf ein.
+**Ein Agent in 61 KB, der kein Modell mitbringt.**
+
+Du hast ein Modell laufen — llama.cpp, LM Studio, Ollama, vLLM oder eine Cloud-API mit Key.
+dotore ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
+Kein `pip`, kein Docker, kein Node, keine Datenbank zum Aufsetzen.
 
 ```
 llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/completions
 ```
+
+Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
+
+- **Es rechnet mit deinem Fenster.** Ein 8k-Backend bekommt 3 Werkzeuge, 400 Zeichen Gedächtnis
+  und 4 Verlaufs-Turns; ein 65k-Backend 600 Zeichen und 8 Turns; unter 8k gar keine Werkzeuge.
+  Kein abgerissener Turn, weil 25 Werkzeug-Schemas in ein kleines Fenster gequetscht werden.
+- **Es sagt Nein, statt zu erfinden.** „Mach mir ein Bild" ohne ComfyUI → ein Satz, der erklärt,
+  was fehlt — 0 Tokens verbraucht. Zeitfragen werden vorab ermittelt, nicht aus dem Verlauf
+  geraten. Unbekannter Preis → „Preis unbekannt" statt 0,00 €.
+- **Jeder Turn hat eine Quittung.** `[TURN] 1 Aufruf(e) | 285 in / 2 out | 0.00 ct`
+
+Keine Oberfläche (dafür gibt es Open WebUI), kein Modelllader (dafür Ollama), kein Framework.
+Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standardbibliothek.
 
 ## Warum es das gibt
 
