@@ -164,20 +164,31 @@ getestet: derselbe Aufruf, den das Dashboard macht, kommt als Transkript zurück
 **das Audio geht dabei in die Cloud**, und Groqs Ratenlimits ändern sich — die aktuellen Zahlen
 stehen in der Groq-Konsole, nicht hier.
 
-**Bei TTS ist Groq kein Geheimtipp.** Orpheus gibt es dort (`/audio/speech`,
-`canopylabs/orpheus-v1-english`), aber: das Modell muss in der Konsole erst freigeschaltet werden
-(`requires terms acceptance`), es spricht **nur Englisch und Arabisch**, nimmt **maximal 200
-Zeichen** und liefert nur WAV. Für deutsche Antworten also unbrauchbar — dafür einen lokalen
-OpenAI-kompatiblen Sprachserver eintragen. Zu lange Texte lassen sich mit
-`"tts_max_zeichen": 200` kappen, statt einen 400er zu kassieren. Wer nichts aus dem Haus geben will, trägt
-stattdessen eine lokale Adresse ein (faster-whisper-server, LocalAI, llama.cpp mit Whisper-GGUF).
+**Nutzer-Tipp für TTS, kostenlos: Google Translate.** Kein Key, keine Anmeldung, und die Antwort
+kommt in Sekundenbruchteilen (gemessen: 19 KB MP3 in 0,30 s):
+
+```json
+"sprache": { "tts_art": "google", "tts_sprache": "de" }
+```
+
+Das ist nicht das OpenAI-Schema, sondern der `translate_tts`-Endpunkt von Google Translate: MP3 in
+Stücken zu ~170 Zeichen, längere Texte werden an Wortgrenzen geteilt und aneinandergehängt. Er ist
+inoffiziell und kann jederzeit dichtmachen — deshalb ist er nur eine von zwei Arten.
+
+**Oder dein eigener Sprachserver.** `tts_art` weglassen und `tts_url` auf einen
+OpenAI-kompatiblen Endpunkt setzen: `{"model", "input", "voice"}` rein, Audiodaten raus — lokal
+(Qwen3-TTS, XTTS, Piper) oder gehostet. Groq hat mit Orpheus (`/audio/speech`) ebenfalls eine
+Stimme: Englisch/Arabisch, max. 200 Zeichen, WAV, Modell muss in der Konsole freigeschaltet
+werden. `"tts_max_zeichen"` kappt lange Texte, statt einen 400er zu kassieren.
+
+Beides gilt auch lokal: faster-whisper-server, LocalAI oder llama.cpp mit Whisper-GGUF für
+Whisper, Qwen3-TTS / XTTS / Piper für TTS — was ins Haus passt.
 
 Der Block steht in `backends.json` neben `"backends"`, oder per Umgebungsvariable
-`ALTAIR_WHISPER_URL` / `ALTAIR_WHISPER_KEY` / `ALTAIR_TTS_URL` / `ALTAIR_TTS_KEY`. Beides muss OpenAI-kompatibel sein: Whisper nimmt
-`multipart` an `<url>/audio/transcriptions` (wie faster-whisper-server, LocalAI, Groq, OpenAI),
-TTS bekommt `{"model", "input", "voice"}` und antwortet mit Audiodaten. Fehlerantworten werden
-im Dashboard im Klartext angezeigt (`HTTP 400: The model … requires terms acceptance …`), nicht
-als „HTTPError". Ist nichts eingetragen,
+`ALTAIR_WHISPER_URL` / `ALTAIR_WHISPER_KEY` / `ALTAIR_TTS_URL` / `ALTAIR_TTS_KEY`. Beide Endpunkte
+müssen OpenAI-kompatibel sein: Whisper nimmt `multipart` an `<url>/audio/transcriptions`, TTS
+bekommt `{"model", "input", "voice"}` und antwortet mit Audiodaten. Fehlerantworten zeigt das
+Dashboard im Klartext (`HTTP 400: The model … requires terms acceptance …`), nicht als „HTTPError". Ist nichts eingetragen,
 bleiben Mikrofon und Vorlesen sichtbar, aber grau — mit dem Rezept daneben, statt einer leeren
 Seite.
 

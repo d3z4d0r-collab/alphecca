@@ -33,19 +33,22 @@ MAX_DATEI_BYTES = 2 * 1024 * 1024          # ein Textdokument, kein Datenberg
 MAX_DATEI_ZEICHEN = 6000                   # pro Datei im Prompt
 MAX_DATEIEN_ZEICHEN = 12000                # alle Dateien eines Turns zusammen
 
-# Konkreter Vorschlag statt Platzhalter: Groq hat Whisper im kostenlosen Kontingent und ist
-# OpenAI-kompatibel. Der Key gehoert in die Umgebung (env:GROQ_API_KEY), nicht in die Datei.
-# Ehrlich dazu: das Audio geht dabei in die Cloud, und die Ratenlimits aendern sich.
+# Zwei Empfehlungen, die ohne Kosten funktionieren: Groq für Whisper, Google Translate für TTS.
+# Wer will, trägt stattdessen eine eigene Adresse ein — beides ist gleichwertig vorgesehen.
 SPRACHE_BEISPIEL = """{
   "sprache": {
     "whisper_url": "https://api.groq.com/openai/v1",
     "whisper_modell": "whisper-large-v3-turbo",
     "whisper_key": "env:GROQ_API_KEY",
-    "tts_url": "http://127.0.0.1:8086/v1/audio/speech",
-    "tts_modell": "qwen3-tts",
-    "tts_stimme": "alloy"
+    "tts_art": "google",
+    "tts_sprache": "de"
   }
-}"""
+}
+
+TTS auch anders: "tts_art" weglassen und "tts_url" auf einen
+OpenAI-kompatiblen Sprachserver setzen ({"model","input","voice"}).
+Audio geht bei Groq/Google ins Internet; lokal: faster-whisper-server,
+LocalAI, Qwen3-TTS, Piper."""
 
 SEITE = """<!doctype html>
 <html lang="de">
@@ -304,7 +307,9 @@ function spracheZeichnen(s) {
   document.getElementById("tts-punkt").className = "punkt" + (t.gesetzt ? " an" : "");
   document.getElementById("sprache-text").innerHTML = zeilen([
     w.gesetzt ? "Whisper: " + w.url : "Whisper: nicht gesetzt",
-    t.gesetzt ? "TTS: " + t.url : "TTS: nicht gesetzt"]);
+    t.gesetzt ? "TTS: " + (t.url || (t.art === "google" ? "Google Translate"
+                                                       : "Endpunkt gesetzt"))
+              : "TTS: nicht gesetzt"]);
   const mikro = document.getElementById("mikro");
   mikro.disabled = !w.gesetzt;
   mikro.title = w.gesetzt ? "Aufnehmen und mit Whisper umwandeln"
@@ -545,6 +550,40 @@ def _http_fehler(exc: Exception) -> str:
     return f"HTTP {code}: {rumpf}" if rumpf else f"HTTP {code}: {exc}"
 
 
+GOOGLE_TTS = "https://translate.google.com/translate_tts"
+GOOGLE_STUECK = 170          # mehr nimmt der Endpunkt nicht in einem Aufruf
+
+
+def _text_stuecke(text: str, groesse: int = GOOGLE_STUECK) -> List[str]:
+    """An Wortgrenzen teilen — Google Translate TTS schluckt nur kurze Texte pro Aufruf."""
+    stuecke, rest = [], " ".join(text.split())
+    while rest:
+        if len(rest) <= groesse:
+            stuecke.append(rest)
+            break
+        schnitt = rest.rfind(" ", 0, groesse)
+        if schnitt <= 0:
+            schnitt = groesse
+        stuecke.append(rest[:schnitt].strip())
+        rest = rest[schnitt:].strip()
+    return stuecke
+
+
+def _google_tts(text: str, sprache: str = "de", basis: str = "") -> Tuple[bytes, str]:
+    """Google Translate TTS: kein Key, kein JSON, dafür MP3 in Stücken (inoffizieller Endpunkt)."""
+    from urllib.parse import quote
+    ziel = (basis or GOOGLE_TTS).split("?")[0]
+    teile = []
+    for stueck in _text_stuecke(text):
+        adresse = (f"{ziel}?ie=UTF-8&client=tw-ob&tl={quote(sprache)}&q={quote(stueck)}")
+        anfrage = urllib.request.Request(adresse, method="GET")
+        anfrage.add_header("User-Agent", _kennung())          # ohne UA gibt es 403
+        anfrage.add_header("Referer", "https://translate.google.com/")
+        with urllib.request.urlopen(anfrage, timeout=60) as antwort:
+            teile.append(antwort.read())
+    return b"".join(teile), "audio/mpeg"
+
+
 def _kennung() -> str:
     from altair import __version__
     return f"altair/{__version__}"
@@ -567,9 +606,12 @@ def sprache_stand() -> Dict[str, Any]:
            "modell": str(block.get("tts_modell") or "tts-1"),
            "stimme": str(block.get("tts_stimme") or "alloy"),
            "key": _schluessel(block, "tts_key"),
+           "art": str(block.get("tts_art") or "openai").strip().lower(),
+           "sprache": str(block.get("tts_sprache") or "de"),
            "max_zeichen": block.get("tts_max_zeichen")}
     whisper["gesetzt"] = bool(whisper["url"])
-    tts["gesetzt"] = bool(tts["url"])
+    # Google-Art braucht keine Adresse: der Endpunkt ist bekannt (tts_url darf ihn überschreiben).
+    tts["gesetzt"] = bool(tts["url"]) or tts["art"] == "google"
     return {"whisper": whisper, "tts": tts, "beispiel": SPRACHE_BEISPIEL}
 
 
@@ -953,6 +995,18 @@ class Handler(BaseHTTPRequestHandler):
                          "altair bringt keine Stimme mit.")
             return
         grenze = int(stand.get("max_zeichen") or 1500)
+        if stand.get("art") == "google":
+            try:
+                audio, art = _google_tts(text[:grenze], stand.get("sprache") or "de",
+                                        stand.get("url") or "")
+                self._sende(200, audio, art)
+            except urllib.error.HTTPError as exc:
+                self._fehler(f"TTS (Google): {_http_fehler(exc)}", 502)
+            except urllib.error.URLError as exc:
+                self._fehler(f"TTS (Google) nicht erreichbar: {getattr(exc, 'reason', exc)}", 502)
+            except Exception as exc:                                 # noqa: BLE001
+                self._fehler(f"{exc.__class__.__name__}: {exc}", 500)
+            return
         try:
             audio, art = _post_json(stand["url"],
                                     {"model": stand["modell"], "input": text[:grenze],

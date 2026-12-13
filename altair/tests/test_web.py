@@ -199,6 +199,98 @@ class SpracheMitEndpunktTest(unittest.TestCase):
         self.assertIn(b'"input": "hallo"', self.gesehen["/v1/audio/speech"]["rumpf"])
 
 
+MP3_STUECK = b"ID3\x03\x00\x00\x00\x00\x00\x00fake-mp3"      # 18 Bytes pro Aufruf
+
+
+class GoogleTtsTest(unittest.TestCase):
+    """Google Translate TTS: kein JSON, keine Key-Verwaltung, dafür Stücke aneinandergehängt."""
+
+    def setUp(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.alt = {k: os.environ.get(k) for k in ("ALTAIR_HOME", "ALTAIR_BACKENDS", "ALTAIR_DB",
+                                                   "ALTAIR_TTS_URL", "ALTAIR_WHISPER_URL")}
+        for name in ("ALTAIR_TTS_URL", "ALTAIR_WHISPER_URL"):
+            os.environ.pop(name, None)
+        os.environ["ALTAIR_HOME"] = str(self.home)
+        os.environ["ALTAIR_BACKENDS"] = str(self.home / "backends.json")
+        os.environ["ALTAIR_DB"] = str(self.home / "altair.sqlite")
+        self.anfragen = []
+
+        aeussere = self
+
+        class Google(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):                     # noqa: A002,A003
+                return
+
+            def do_GET(self):                                          # noqa: N802
+                aeussere.anfragen.append({"pfad": self.path,
+                                          "ua": self.headers.get("User-Agent")})
+                rumpf = MP3_STUECK
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/mpeg")
+                self.send_header("Content-Length", str(len(rumpf)))
+                self.end_headers()
+                self.wfile.write(rumpf)
+
+        self.fake = ThreadingHTTPServer(("127.0.0.1", 0), Google)
+        self.fake.daemon_threads = True
+        threading.Thread(target=self.fake.serve_forever, daemon=True).start()
+        self.addCleanup(self.fake.server_close)
+        self.addCleanup(self.fake.shutdown)
+        basis = f"http://127.0.0.1:{self.fake.server_port}/translate_tts"
+        (self.home / "backends.json").write_text(json.dumps({
+            "default": "lokal",
+            "backends": {"lokal": {"base_url": "http://127.0.0.1:1/v1", "model": "x"}},
+            "sprache": {"tts_art": "google", "tts_sprache": "de", "tts_url": basis},
+        }), encoding="utf-8")
+
+        self.server = web.bauen("127.0.0.1", 0, token="t")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.basis = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        for schluessel, wert in self.alt.items():
+            if wert is None:
+                os.environ.pop(schluessel, None)
+            else:
+                os.environ[schluessel] = wert
+
+    def _tts(self, text):
+        rumpf = json.dumps({"text": text}).encode()
+        anfrage = urllib.request.Request(self.basis + "/api/tts", data=rumpf, method="POST")
+        anfrage.add_header("X-Altair-Token", "t")
+        anfrage.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return antwort.headers.get("Content-Type"), antwort.read()
+
+    def test_kurzer_text_geht_in_einem_aufruf(self):
+        art, audio = self._tts("Hallo Welt")
+        self.assertEqual(art, "audio/mpeg")
+        self.assertTrue(audio.startswith(b"ID3"))
+        self.assertEqual(len(self.anfragen), 1)
+        self.assertIn("tl=de", self.anfragen[0]["pfad"])
+        self.assertIn("q=Hallo%20Welt", self.anfragen[0]["pfad"])
+        self.assertTrue(self.anfragen[0]["ua"].startswith("altair/"))
+
+    def test_langer_text_wird_gestueckelt(self):
+        art, audio = self._tts("Wort " * 200)          # 1.000 Zeichen
+        self.assertEqual(art, "audio/mpeg")
+        self.assertGreater(len(self.anfragen), 1)      # mehrere Aufrufe
+        self.assertEqual(len(audio), len(MP3_STUECK) * len(self.anfragen))
+        for anfrage in self.anfragen:
+            self.assertLessEqual(len(anfrage["pfad"]), 400)
+
+    def test_stuecke_bleiben_an_wortgrenzen(self):
+        stuecke = web._text_stuecke("a" * 30 + " " + "b" * 30, groesse=40)
+        self.assertEqual(stuecke, ["a" * 30, "b" * 30])
+
+
 class DashboardTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
