@@ -7,6 +7,8 @@ löschen, Konfiguration ohne Key ausgeben.
 """
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import tempfile
@@ -46,6 +48,22 @@ class CliTest(unittest.TestCase):
 
     def test_version(self):
         self.assertEqual(cli.main(["version"]), 0)
+
+    def test_erster_start_ohne_konfiguration_kein_traceback(self):
+        """Exe-Nutzer: ohne backends.json darf doctor weder Traceback noch 'python -m' zeigen."""
+        import os
+        from unittest import mock
+        leer = Path(self.tmp.name) / "leer"
+        leer.mkdir(exist_ok=True)
+        with mock.patch.dict(os.environ, {"ALTAIR_HOME": str(leer),
+                                         "ALTAIR_BACKENDS": str(leer / "gibtsnicht.json")}):
+            puffer = io.StringIO()
+            with contextlib.redirect_stdout(puffer), contextlib.redirect_stderr(puffer):
+                code = cli.main(["doctor"])
+        ausgabe = puffer.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("altair setup", ausgabe)
+        self.assertNotIn("Traceback", ausgabe)
 
     def test_doctor_prueft_nicht_sich_selbst(self):
         """Regression: 'altair doctor' hielt 'doctor' für einen Backend-Namen."""

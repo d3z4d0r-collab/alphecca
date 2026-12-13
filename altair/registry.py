@@ -35,7 +35,7 @@ def laden(pfad: Optional[Path] = None) -> Dict[str, Any]:
     if not p.exists():
         raise RegistryFehler(
             f"{p.name} fehlt. Einmal einrichten:\n"
-            "  python -m altair.setup")
+            "  altair setup      (oder: python -m altair.setup)")
     try:
         daten = json.loads(p.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:

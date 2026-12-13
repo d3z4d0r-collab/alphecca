@@ -61,7 +61,7 @@ def _modelle_zeigen(base_url: str) -> List[str]:
     if not info.erreichbar:
         print(f"  [WARN] Backend nicht erreichbar: {info.fehler}")
         print("  Der Eintrag wird trotzdem geschrieben — du kannst ihn später mit")
-        print("  'python -m altair.doctor' prüfen.")
+        print("  'altair doctor' prüfen.")
         return []
     if info.n_ctx:
         print(f"  [OK] {info.modelle[0] if info.modelle else '?'} · {info.n_ctx} Tokens"
@@ -185,7 +185,7 @@ def einrichten(argv: List[str]) -> int:
     ziel = _schreiben(name, eintrag)
     print(f"\n[OK] geschrieben: {ziel}")
     print(f"     Backend '{name}', Modell {eintrag['model']}")
-    print("\nNächster Schritt:  python -m altair \"Sag nur: ok\"")
+    print("\nNächster Schritt:  altair \"Sag nur: ok\"")
     print(f"Bilder? altair erzeugt keine — dafür gibt es TAMS: {links.bilder_link()}")
     if not lokal:
         _modelle_zeigen(url)

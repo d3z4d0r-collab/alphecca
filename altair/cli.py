@@ -37,7 +37,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional
 
-from altair import konsole
+from altair import konsole, registry
 
 BEFEHLE = ("chat", "setup", "doctor", "backend", "memory", "chats", "config", "version",
            "update", "hilfe")
@@ -516,7 +516,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not getattr(args, "funktion", None):
         parser.print_help()
         return 2
-    return int(args.funktion(args) or 0)
+    try:
+        return int(args.funktion(args) or 0)
+    except registry.RegistryFehler as exc:
+        # Erster Start ohne backends.json: eine Anleitung, kein Traceback.
+        print(f"FEHLER: {exc}")
+        return 1
 
 
 if __name__ == "__main__":
