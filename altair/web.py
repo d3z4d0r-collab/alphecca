@@ -119,6 +119,14 @@ SEITE = """<!doctype html>
                border-radius:10px;width:56px;font-size:18px;cursor:pointer}
   button.mikro.aufnahme{border-color:var(--fehler);color:var(--fehler)}
   button.mikro:disabled{opacity:.4;cursor:not-allowed}
+  #einst-form label{display:block;font-size:10.5px;color:var(--leise);margin:7px 0 2px}
+  #einst-form input,#einst-form select{width:100%;box-sizing:border-box;background:var(--panel);
+    color:var(--text);border:1px solid var(--rand);border-radius:6px;padding:5px 7px;
+    font:inherit;font-size:11.5px}
+  #einst-form input::placeholder{color:var(--leise);opacity:.7}
+  #e-speichern{margin-top:9px;width:100%;background:none;border:1px solid var(--rand);
+    color:var(--text);border-radius:6px;padding:6px;font:inherit;font-size:11.5px;cursor:pointer}
+  #e-speichern:hover{border-color:var(--leise)}
 </style>
 </head>
 <body>
@@ -143,6 +151,28 @@ SEITE = """<!doctype html>
     <div class="sprache-zeile"><span class="punkt" id="tts-punkt"></span>TTS (Ausgabe)</div>
     <div class="wert" id="sprache-text">—</div>
     <pre class="hinweis" id="sprache-hinweis" style="display:none"></pre>
+  </div>
+
+  <div class="karte">
+    <h2>Einstellungen <button id="einst-knopf" title="Endpunkte und Modell eintragen">✎</button></h2>
+    <div id="einst-form" style="display:none">
+      <label>Backend-Adresse<input id="e-base" placeholder="http://127.0.0.1:1234/v1"></label>
+      <label>Modell<input id="e-modell" placeholder="gemma-4-26b"></label>
+      <label>Key (leer = alten behalten)<input id="e-key" placeholder="env:MEIN_KEY oder sk-…"></label>
+      <label>Whisper-Adresse<input id="e-whisper" placeholder="https://api.groq.com/openai/v1"></label>
+      <label>Whisper-Modell + Key<input id="e-whisper-modell" placeholder="whisper-large-v3-turbo"></label>
+      <input id="e-whisper-key" placeholder="env:GROQ_API_KEY">
+      <label>TTS<select id="e-tts-art">
+        <option value="openai">eigener Server (OpenAI-kompatibel)</option>
+        <option value="google">Google Translate (kostenlos, kein Key)</option>
+      </select></label>
+      <label>TTS-Adresse<input id="e-tts" placeholder="http://127.0.0.1:8086/v1/audio/speech"></label>
+      <label>Stimme / Sprache<input id="e-tts-stimme" placeholder="alloy"></label>
+      <input id="e-tts-sprache" placeholder="de">
+      <button type="button" id="e-speichern">Speichern</button>
+      <div class="wert" id="e-meldung"></div>
+      <div class="leer" id="e-datei"></div>
+    </div>
   </div>
 
   <div class="karte"><h2>Gedächtnis</h2><div class="wert" id="stand">—</div>
@@ -222,6 +252,8 @@ async function status() {
 function zeichnen(s) {
     const b = s.backend || {}, bu = s.budget || {}, g = s.gedaechtnis || {};
     SPRACHE = s.sprache || {};
+    const leer = VERLAUF.querySelector(".leer");
+    if (leer && s.eingerichtet === false && s.frage) { leer.textContent = s.frage; }
     document.getElementById("version").textContent = s.version + " · " + s.plattform;
     document.getElementById("backend").innerHTML = b.fehler
       ? zeilen([b.fehler])
@@ -437,6 +469,65 @@ MIKRO.onclick = async () => {
   MIKRO.textContent = "■";
   setTimeout(() => { if (aufnahme.state === "recording") { aufnahme.stop(); } }, 30000);
   MIKRO.onclick = () => { if (aufnahme.state === "recording") { aufnahme.stop(); } };
+};
+
+const EINST = document.getElementById("einst-form");
+const MELDUNG = document.getElementById("e-meldung");
+
+function einstZeigen(d) {
+  document.getElementById("e-base").value = d.backend.base_url || "";
+  document.getElementById("e-modell").value = d.backend.model || "";
+  document.getElementById("e-key").value = "";
+  document.getElementById("e-key").placeholder =
+    d.backend.api_key.gesetzt ? "gesetzt — leer lassen zum Behalten" : "env:MEIN_KEY oder sk-…";
+  document.getElementById("e-whisper").value = d.sprache.whisper_url || "";
+  document.getElementById("e-whisper-modell").value = d.sprache.whisper_modell || "";
+  document.getElementById("e-whisper-key").value = "";
+  document.getElementById("e-whisper-key").placeholder =
+    d.sprache.whisper_key.gesetzt ? d.sprache.whisper_key.verweis + " (gesetzt)"
+                                  : "env:GROQ_API_KEY";
+  document.getElementById("e-tts-art").value = d.sprache.tts_art || "openai";
+  document.getElementById("e-tts").value = d.sprache.tts_url || "";
+  document.getElementById("e-tts-stimme").value = d.sprache.tts_stimme || "";
+  document.getElementById("e-tts-sprache").value = d.sprache.tts_sprache || "de";
+  document.getElementById("e-datei").textContent = "Datei: " + d.datei;
+}
+
+document.getElementById("einst-knopf").onclick = async () => {
+  const offen = EINST.style.display !== "none";
+  EINST.style.display = offen ? "none" : "block";
+  if (offen) return;
+  MELDUNG.textContent = "lade …";
+  try {
+    einstZeigen(await api("/api/einstellungen"));
+    MELDUNG.textContent = "";
+  } catch (f) { MELDUNG.textContent = f.message; }
+};
+
+document.getElementById("e-speichern").onclick = async () => {
+  MELDUNG.textContent = "speichere …";
+  const koerper = {
+    backend: {
+      base_url: document.getElementById("e-base").value.trim(),
+      model: document.getElementById("e-modell").value.trim(),
+      api_key: document.getElementById("e-key").value.trim(),
+    },
+    sprache: {
+      whisper_url: document.getElementById("e-whisper").value.trim(),
+      whisper_modell: document.getElementById("e-whisper-modell").value.trim(),
+      whisper_key: document.getElementById("e-whisper-key").value.trim(),
+      tts_art: document.getElementById("e-tts-art").value,
+      tts_url: document.getElementById("e-tts").value.trim(),
+      tts_stimme: document.getElementById("e-tts-stimme").value.trim(),
+      tts_sprache: document.getElementById("e-tts-sprache").value.trim(),
+    },
+  };
+  try {
+    const d = await api("/api/einstellungen", {method: "POST", body: JSON.stringify(koerper)});
+    MELDUNG.textContent = "✓ " + d.meldung;
+    zeichnen(d.status);                     // Statuskarten sofort aktualisieren
+    einstZeigen(await api("/api/einstellungen"));
+  } catch (f) { MELDUNG.textContent = f.message; }
 };
 
 // Zweimal: einmal sofort, einmal wenn die Seite fertig ist. Ein einzelner Aufruf kann
@@ -725,7 +816,353 @@ def _status(schnell: bool = False) -> dict:
     except Exception:                                               # noqa: BLE001
         daten["dateien"] = []
     daten["sprache"] = sprache_stand()
+    eingerichtet = _eingerichtet()
+    daten["eingerichtet"] = eingerichtet
+    if not eingerichtet:
+        daten["frage"] = ERSTE_FRAGE       # erste Nachricht im Chat ist die Frage
     return daten
+
+
+# ---------------------------------------------------------------------------------------------
+# Erststart: die Frage steht im Chat, die Antwort wird im Chat getippt
+# ---------------------------------------------------------------------------------------------
+ERSTE_FRAGE = (
+    "Bevor ich denken kann, brauche ich ein Backend — ich bringe keins mit.\n"
+    "Zwei Wege, beide direkt hier in den Chat:\n"
+    "  · lokal — die Adresse deines Servers, z. B. http://192.0.2.10:1234/v1\n"
+    "  · Hoster — dein API-Key, z. B. sk-… (OpenAI), gsk_… (Groq), sk-or-… (OpenRouter)\n"
+    "Was hast du?")
+
+# Präfix → Hoster. Reihenfolge zählt: spezifische vor generischem sk-.
+HOSTER: Tuple[Tuple[str, str, str], ...] = (
+    ("gsk_", "Groq", "https://api.groq.com/openai/v1"),
+    ("sk-or-", "OpenRouter", "https://openrouter.ai/api/v1"),
+    ("sk-ant-", "Anthropic (nicht OpenAI-kompatibel)", ""),
+    ("sk-proj-", "OpenAI", "https://api.openai.com/v1"),
+    ("sk-", "OpenAI", "https://api.openai.com/v1"),
+)
+
+# Je Hoster ein Modell, das fast immer da ist. Reihenfolge = Vorliebe.
+LIEBLINGE = {
+    "Groq": ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+    "OpenAI": ("gpt-4o-mini", "gpt-4o"),
+    "OpenRouter": ("openai/gpt-4o-mini",),
+    "lokal": (),
+}
+
+_ONBOARD: Dict[str, Any] = {}
+
+
+def _eingerichtet() -> bool:
+    from altair import registry
+    try:
+        daten = registry.laden()
+    except Exception:                                              # noqa: BLE001
+        return False
+    backends = daten.get("backends") or {}
+    if not isinstance(backends, dict) or not backends:
+        return False
+    return any(isinstance(e, dict) and e.get("base_url") for e in backends.values())
+
+
+def _url_normal(text: str) -> str:
+    """'192.0.2.10:1234' oder 'http://x:1234' → vollständige Basis mit /v1."""
+    roh = text.strip().rstrip("/")
+    if not roh.startswith(("http://", "https://")):
+        roh = "http://" + roh
+    if not roh.endswith("/v1") and "/v1/" not in roh:
+        roh = roh + "/v1"
+    return roh
+
+
+def _modelle(base_url: str, schluessel: str = "") -> List[str]:
+    """Modellnamen vom Endpunkt holen — llama.cpp, LM Studio und Ollama antworten unterschiedlich."""
+    anfrage = urllib.request.Request(base_url.rstrip("/") + "/models", method="GET")
+    anfrage.add_header("User-Agent", _kennung())
+    if schluessel:
+        anfrage.add_header("Authorization", f"Bearer {schluessel}")
+    with urllib.request.urlopen(anfrage, timeout=15) as antwort:
+        daten = json.loads(antwort.read().decode("utf-8", "replace"))
+    roh = daten.get("data") if isinstance(daten, dict) else daten
+    if not isinstance(roh, list):
+        roh = (daten.get("models") if isinstance(daten, dict) else []) or []
+    namen = []
+    for eintrag in roh:
+        if isinstance(eintrag, dict):
+            name = eintrag.get("id") or eintrag.get("name") or eintrag.get("model")
+        else:
+            name = str(eintrag)
+        if name:
+            namen.append(str(name))
+    return namen
+
+
+def _waehle_modell(namen: List[str], hoster: str) -> str:
+    for wunsch in LIEBLINGE.get(hoster, ()):
+        for name in namen:
+            if name == wunsch:
+                return name
+    for name in namen:                      # Whisper/TTS/Embedding sind keine Chat-Modelle
+        if not any(k in name.lower() for k in ("whisper", "tts", "orpheus", "embed")):
+            return name
+    return namen[0] if namen else ""
+
+
+def _eintragen(base_url: str, modell: str, key_verweis: str = "", tier: str = "") -> None:
+    from altair import pfade, registry
+    ziel = pfade.config_pfad()
+    daten: Dict[str, Any] = {"default": "lokal", "backends": {}}
+    if ziel.exists():
+        try:
+            alt = json.loads(ziel.read_text(encoding="utf-8")) or {}
+            daten["backends"] = dict(alt.get("backends") or {})
+            daten["default"] = alt.get("default") or "lokal"
+            for feld in ("sprache", "einbetten"):
+                if alt.get(feld):
+                    daten[feld] = alt[feld]
+        except (ValueError, OSError):
+            pass
+    alias = "lokal" if "127.0.0.1" in base_url or "localhost" in base_url else daten["default"]
+    eintrag = dict(daten["backends"].get(alias) or {})
+    eintrag.update({"base_url": base_url, "model": modell})
+    if key_verweis:
+        eintrag["api_key"] = key_verweis
+    if tier:
+        eintrag["tier"] = tier
+    daten["backends"][alias] = eintrag
+    daten["default"] = alias
+    registry.schreiben(daten)
+    _BERICHT["daten"] = {}
+
+
+def onboarding(text: str) -> str:
+    """Antwort im Chat deuten: Adresse, Key, oder Adresse+Modell. Gibt den Antworttext zurück."""
+    text = (text or "").strip()
+    if not text:
+        return ERSTE_FRAGE
+    teile = text.split()
+    erster = teile[0]
+    rest = " ".join(teile[1:]).strip()
+
+    if _ONBOARD.get("schritt") == "modell":          # Modellname nachgeliefert
+        ziel = str(_ONBOARD.get("url") or "")
+        verweis = str(_ONBOARD.get("verweis") or "")
+        hoster = str(_ONBOARD.get("hoster") or "")
+        _ONBOARD.clear()
+        return _abschluss(ziel, erster, verweis, hoster=hoster)
+
+    # Adresse — mit oder ohne Modellnamen in derselben Nachricht
+    if erster.startswith(("http://", "https://")) or _sieht_wie_adresse_aus(text):
+        base_url = _url_normal(erster)
+        if rest:                                     # "http://…:1234/v1 qwen3-4b"
+            return _abschluss(base_url, rest, "")
+        try:
+            namen = _modelle(base_url)
+        except Exception as exc:                                    # noqa: BLE001
+            _ONBOARD.update({"schritt": "modell", "url": base_url})
+            return (f"Unter {base_url} konnte ich keine Modellliste lesen ({exc.__class__.__name__}).\n"
+                    "Zwei Wege: nenne mir den Modellnamen — oder schreib beides in eine Zeile:\n"
+                    f"  {base_url} <modellname>")
+        if not namen:
+            _ONBOARD.update({"schritt": "modell", "url": base_url})
+            return (f"{base_url} antwortet, nennt aber kein Modell. Wie heißt es?\n"
+                    f"(Oder in einer Zeile: {base_url} <modellname>)")
+        return _abschluss(base_url, _waehle_modell(namen, "lokal"), "")
+
+    if erster.startswith("env:"):
+        return ("Das ist ein Verweis, kein Wert. Trag ihn im ✎-Formular als Key ein — "
+                "oder gib Adresse bzw. Key direkt hier.")
+
+    hoster = _hoster_erkennen(erster)
+    if hoster:
+        name, url = hoster
+        if not url:
+            return (f"{name} spricht nicht OpenAI-kompatibel — nimm einen anderen Hoster "
+                    "oder eine lokale Adresse.")
+        from altair import setup
+        verweis = setup._key_ablegen(name.lower().replace(" ", "-"), erster)
+        if rest:                                     # Key + Modellname in einer Zeile
+            return _abschluss(url, rest, verweis, hoster=name)
+        try:
+            namen = _modelle(url, erster)
+        except Exception as exc:                                    # noqa: BLE001
+            _ONBOARD.update({"schritt": "modell", "url": url, "verweis": verweis, "hoster": name})
+            return (f"Key sieht nach {name} aus, aber die Modellliste kam nicht durch "
+                    f"({exc.__class__.__name__}). Wie heißt das Modell?\n"
+                    "Beispiel: gpt-4o-mini — oder alles in einer Zeile: <key> <modell>")
+        return _abschluss(url, _waehle_modell(namen, name), verweis, hoster=name)
+
+    # Nur meckern, wenn schon einmal gefragt wurde — beim ersten "hallo" ist die Frage Antwort genug.
+    schon_gefragt = bool(_ONBOARD.get("gefragt"))
+    _ONBOARD["gefragt"] = True
+    if not schon_gefragt:
+        return ERSTE_FRAGE
+    return ("Damit komme ich nicht weiter — ich brauche eine Adresse (http://…) "
+            "oder einen Key (sk-…, gsk_…).\n\n" + ERSTE_FRAGE)
+
+
+def _sieht_wie_adresse_aus(text: str) -> bool:
+    kandidat = text.split()[0] if text.split() else ""
+    return bool(re.match(r"^(?:[\w.-]+|\d{1,3}(?:\.\d{1,3}){3}):\d{2,5}(?:/\S*)?$", kandidat))
+
+
+def _hoster_erkennen(key: str) -> Optional[Tuple[str, str]]:
+    kandidat = key.split()[0]
+    if " " in key.strip() or len(kandidat) < 20:
+        return None
+    for praefix, name, url in HOSTER:
+        if kandidat.startswith(praefix):
+            return name, url
+    return None
+
+
+def _abschluss(base_url: str, modell: str, key_verweis: str, hoster: str = "") -> str:
+    if not modell:
+        return f"Adresse {base_url} gemerkt, aber ohne Modellname kann ich nicht starten. Wie heißt das Modell?"
+    _eintragen(base_url, modell, key_verweis)
+    wo = f" bei {hoster}" if hoster else ""
+    zeile = f"Eingerichtet: {modell}{wo}\n{base_url}"
+    if key_verweis:
+        zeile += "\nKey liegt in keys.json (Rechte 600), nicht in backends.json."
+    return zeile + "\n\nFrag mich was."
+
+
+# ---------------------------------------------------------------------------------------------
+# Einstellungen: was sonst nur in backends.json steht, hier im Browser
+# ---------------------------------------------------------------------------------------------
+GEHEIM = ("api_key", "whisper_key", "tts_key")
+
+
+def _ist_url(wert: str) -> bool:
+    return not wert or wert.startswith("http://") or wert.startswith("https://")
+
+
+def einstellungen_lesen() -> Dict[str, Any]:
+    """Aktuelle Werte — Geheimnisse nur als 'gesetzt', niemals im Klartext zurückgeben."""
+    from altair import pfade, registry
+    ziel = pfade.config_pfad()
+    roh: Dict[str, Any] = {}
+    if ziel.exists():
+        try:
+            roh = json.loads(ziel.read_text(encoding="utf-8")) or {}
+        except (ValueError, OSError):
+            roh = {}
+    backends = roh.get("backends") or {}
+    alias = str(roh.get("default") or (sorted(backends)[0] if backends else "lokal"))
+    eintrag = dict(backends.get(alias) or {})
+    einbetten = dict(roh.get("einbetten") or {})
+    sprache = dict(roh.get("sprache") or {})
+
+    def geheim(wert: Any) -> Dict[str, Any]:
+        text = str(wert or "")
+        offen = text.startswith("env:") or text.startswith("config:")
+        return {"gesetzt": bool(text), "verweis": text if offen else ("***" if text else "")}
+
+    return {
+        "datei": str(ziel),
+        "vorhanden": ziel.exists(),
+        "default": alias,
+        "backend": {
+            "alias": alias,
+            "base_url": str(eintrag.get("base_url") or ""),
+            "model": str(eintrag.get("model") or ""),
+            "tier": str(eintrag.get("tier") or ""),
+            "api_key": geheim(eintrag.get("api_key")),
+        },
+        "einbetten": {"base_url": str(einbetten.get("base_url") or ""),
+                      "model": str(einbetten.get("model") or "")},
+        "sprache": {
+            "whisper_url": str(sprache.get("whisper_url") or ""),
+            "whisper_modell": str(sprache.get("whisper_modell") or ""),
+            "whisper_key": geheim(sprache.get("whisper_key")),
+            "tts_art": str(sprache.get("tts_art") or "openai"),
+            "tts_url": str(sprache.get("tts_url") or ""),
+            "tts_modell": str(sprache.get("tts_modell") or ""),
+            "tts_stimme": str(sprache.get("tts_stimme") or ""),
+            "tts_sprache": str(sprache.get("tts_sprache") or "de"),
+        },
+    }
+
+
+def einstellungen_schreiben(daten: Dict[str, Any]) -> Tuple[bool, str]:
+    """Werte übernehmen und speichern. Leere Textfelder löschen den Eintrag, leere Geheimnisse
+    behalten den alten Wert (sonst löscht jedes Speichern den Key mit)."""
+    from altair import pfade, registry
+    ziel = pfade.config_pfad()
+    roh: Dict[str, Any] = {}
+    if ziel.exists():
+        try:
+            roh = json.loads(ziel.read_text(encoding="utf-8")) or {}
+        except (ValueError, OSError):
+            roh = {}
+    if not isinstance(roh.get("backends"), dict):
+        roh["backends"] = {}
+
+    backend = daten.get("backend") or {}
+    alias = (str(backend.get("alias") or roh.get("default") or "lokal")).strip().lower() or "lokal"
+    eintrag = dict(roh["backends"].get(alias) or {})
+    for feld in ("base_url", "model", "tier"):
+        if feld in backend:
+            wert = str(backend.get(feld) or "").strip()
+            if feld == "base_url" and not _ist_url(wert):
+                return False, "'base_url' muss mit http:// oder https:// beginnen"
+            if wert:
+                eintrag[feld] = wert
+            else:
+                eintrag.pop(feld, None)
+    if backend.get("api_key") not in (None, ""):
+        eintrag["api_key"] = str(backend["api_key"]).strip()
+    if not eintrag.get("base_url"):
+        return False, "Ohne 'base_url' kann kein Backend eingetragen werden"
+    roh["backends"][alias] = eintrag
+    roh.setdefault("default", alias)
+
+    einbetten = daten.get("einbetten") or {}
+    if einbetten:
+        block = dict(roh.get("einbetten") or {})
+        for feld in ("base_url", "model"):
+            if feld in einbetten:
+                wert = str(einbetten.get(feld) or "").strip()
+                if feld == "base_url" and not _ist_url(wert):
+                    return False, "'einbetten.base_url' muss mit http:// oder https:// beginnen"
+                if wert:
+                    block[feld] = wert
+                else:
+                    block.pop(feld, None)
+        if block:
+            roh["einbetten"] = block
+        else:
+            roh.pop("einbetten", None)
+
+    sprache = daten.get("sprache") or {}
+    if sprache:
+        block = dict(roh.get("sprache") or {})
+        for feld in ("whisper_url", "whisper_modell", "tts_url", "tts_modell",
+                     "tts_stimme", "tts_sprache", "tts_art"):
+            if feld in sprache:
+                wert = str(sprache.get(feld) or "").strip()
+                if feld in ("whisper_url", "tts_url") and not _ist_url(wert):
+                    return False, f"'{feld}' muss mit http:// oder https:// beginnen"
+                if wert:
+                    block[feld] = wert
+                else:
+                    block.pop(feld, None)
+        for feld in ("whisper_key", "tts_key"):
+            if sprache.get(feld) not in (None, ""):
+                block[feld] = str(sprache[feld]).strip()
+        if block.get("tts_art") == "openai":
+            block.pop("tts_art", None)          # "openai" ist die Vorgabe, muss nicht in der Datei stehen
+        if block:
+            roh["sprache"] = block
+        else:
+            roh.pop("sprache", None)
+
+    try:
+        registry.schreiben(roh)
+    except OSError as exc:
+        return False, f"nicht speicherbar ({exc})"
+    _BERICHT["daten"] = {}                   # Backend-Bericht neu ermitteln
+    return True, f"gespeichert: {ziel}"
 
 
 # ---------------------------------------------------------------------------------------------
@@ -844,6 +1281,12 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/dateien":
             self._json({"dateien": _dateien()})
             return
+        if pfad == "/api/einstellungen":
+            try:
+                self._json(einstellungen_lesen())
+            except Exception as exc:                                 # noqa: BLE001
+                self._fehler(f"Einstellungen nicht lesbar: {exc}", 500)
+            return
         if pfad.startswith("/api/bild/"):
             self._bild(pfad[len("/api/bild/"):])
             return
@@ -879,6 +1322,21 @@ class Handler(BaseHTTPRequestHandler):
         if pfad == "/api/tts":
             self._tts(self._rumpf())
             return
+        if pfad == "/api/einstellungen":
+            daten = self._rumpf()
+            if not daten:
+                self._fehler("erwartet wird ein JSON-Objekt mit den Feldern", 400)
+                return
+            try:
+                ok, meldung = einstellungen_schreiben(daten)
+            except Exception as exc:                                 # noqa: BLE001
+                self._fehler(f"nicht gespeichert: {exc.__class__.__name__}: {exc}", 500)
+                return
+            if not ok:
+                self._fehler(meldung, 400)
+                return
+            self._json({"ok": True, "meldung": meldung, "status": _status(schnell=True)})
+            return
         self._fehler("unbekannter Pfad", 404)
 
     def do_DELETE(self) -> None:                                     # noqa: N802
@@ -895,7 +1353,20 @@ class Handler(BaseHTTPRequestHandler):
         self._fehler("unbekannter Pfad", 404)
 
     # ---- Aktionen ----------------------------------------------------------------------
-    def _chat(self, daten: dict) -> None:
+    def _chat(self, daten: Dict[str, Any]) -> None:
+        """Ohne konfiguriertes Backend gibt es keinen Modellaufruf — erst die Frage im Chat."""
+        if not _eingerichtet():
+            try:
+                antwort = onboarding(str(daten.get("text") or ""))
+            except Exception as exc:                                 # noqa: BLE001
+                self._fehler(f"Einrichtung fehlgeschlagen: {exc.__class__.__name__}: {exc}", 500)
+                return
+            self._json({"antwort": antwort, "quittung": "", "bild": None,
+                        "dateien": [], "werkzeuge": [], "eingerichtet": _eingerichtet()})
+            return
+        self._chat_laufen(daten)
+
+    def _chat_laufen(self, daten: Dict[str, Any]) -> None:
         text = (daten.get("text") or "").strip()
         chat_id = (daten.get("chat") or "web").strip() or "web"
         if not text:

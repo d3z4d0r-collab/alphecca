@@ -5,6 +5,8 @@ wechselt, ändert eine Zeile — oder schaltet im Chat um, sobald die Auswahl pr
 """
 from __future__ import annotations
 
+import os
+
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -72,6 +74,24 @@ def einbetten_block() -> Dict[str, Any]:
         return {}
     block = daten.get("einbetten")
     return block if isinstance(block, dict) else {}
+
+
+def schreiben(daten: Dict[str, Any], pfad: Optional[Path] = None) -> Path:
+    """backends.json schreiben — erst in eine Nachbardatei, dann ersetzen.
+
+    Direct-Schreiben kann bei einem Stromausfall eine halbe Datei hinterlassen; dann startet altair
+    ohne Konfiguration. Deshalb os.replace auf dieselbe Platte.
+    """
+    ziel = _pfad(pfad)
+    ziel.parent.mkdir(parents=True, exist_ok=True)
+    vorlaeufig = ziel.with_suffix(ziel.suffix + ".neu")
+    vorlaeufig.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    try:
+        os.chmod(vorlaeufig, 0o600)          # Windows: wirkungslos, Linux: Pflicht (Keys drin)
+    except Exception:                                                 # noqa: BLE001
+        pass
+    os.replace(vorlaeufig, ziel)
+    return ziel
 
 
 def sprache_block() -> Dict[str, Any]:

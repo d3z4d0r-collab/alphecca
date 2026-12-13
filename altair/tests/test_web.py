@@ -202,6 +202,242 @@ class SpracheMitEndpunktTest(unittest.TestCase):
 MP3_STUECK = b"ID3\x03\x00\x00\x00\x00\x00\x00fake-mp3"      # 18 Bytes pro Aufruf
 
 
+class ErststartTest(unittest.TestCase):
+    """Ohne Backend ist die erste Nachricht im Chat die Frage — die Antwort kommt im Chat an."""
+
+    def setUp(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.alt = {k: os.environ.get(k) for k in ("ALTAIR_HOME", "ALTAIR_BACKENDS", "ALTAIR_DB")}
+        os.environ["ALTAIR_HOME"] = str(self.home)
+        os.environ["ALTAIR_BACKENDS"] = str(self.home / "backends.json")
+        os.environ["ALTAIR_DB"] = str(self.home / "altair.sqlite")
+        self.alt_hoster = web.HOSTER
+
+        aeussere = self
+        self.anfragen = []
+
+        class Modellserver(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):                     # noqa: A002,A003
+                return
+
+            def do_GET(self):                                          # noqa: N802
+                aeussere.anfragen.append({"pfad": self.path,
+                                          "auth": self.headers.get("Authorization")})
+                rumpf = json.dumps({"data": [{"id": "whisper-large-v3"},
+                                             {"id": "mein-lokalmodell"}]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(rumpf)))
+                self.end_headers()
+                self.wfile.write(rumpf)
+
+        self.modell = ThreadingHTTPServer(("127.0.0.1", 0), Modellserver)
+        self.modell.daemon_threads = True
+        threading.Thread(target=self.modell.serve_forever, daemon=True).start()
+        self.addCleanup(self.modell.server_close)
+        self.addCleanup(self.modell.shutdown)
+        self.modell_url = f"http://127.0.0.1:{self.modell.server_port}"
+
+        self.server = web.bauen("127.0.0.1", 0, token="t")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.basis = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        web.HOSTER = self.alt_hoster
+        web._ONBOARD.clear()
+        for schluessel, wert in self.alt.items():
+            if wert is None:
+                os.environ.pop(schluessel, None)
+            else:
+                os.environ[schluessel] = wert
+
+    def _sprechen(self, text):
+        anfrage = urllib.request.Request(self.basis + "/api/chat",
+                                         data=json.dumps({"text": text}).encode(), method="POST")
+        anfrage.add_header("X-Altair-Token", "t")
+        anfrage.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return json.loads(antwort.read().decode())
+
+    def _status(self):
+        anfrage = urllib.request.Request(self.basis + "/api/status?schnell=1")
+        anfrage.add_header("X-Altair-Token", "t")
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return json.loads(antwort.read().decode())
+
+    def _backends(self):
+        ziel = self.home / "backends.json"
+        return json.loads(ziel.read_text(encoding="utf-8")) if ziel.exists() else {}
+
+    def test_status_ist_uneingerichtet_und_kann_die_frage(self):
+        daten = self._status()
+        self.assertFalse(daten["eingerichtet"])
+        self.assertIn("Backend", daten["frage"])
+        self.assertIn("API-Key", daten["frage"])
+        self.assertEqual(self._backends(), {})
+
+    def test_erste_nachricht_ist_die_frage(self):
+        antwort = self._sprechen("hallo?")
+        self.assertIn("Was hast du?", antwort["antwort"])
+        self.assertFalse(antwort["eingerichtet"])
+        self.assertEqual(antwort["quittung"], "")      # kein Modellaufruf, keine Quittung
+
+    def test_adresse_wird_im_chat_eingetragen(self):
+        antwort = self._sprechen(self.modell_url)
+        self.assertIn("mein-lokalmodell", antwort["antwort"])
+        self.assertTrue(antwort["eingerichtet"])
+        datei = self._backends()
+        self.assertEqual(datei["default"], "lokal")
+        eintrag = datei["backends"]["lokal"]
+        self.assertEqual(eintrag["base_url"], self.modell_url + "/v1")
+        self.assertEqual(eintrag["model"], "mein-lokalmodell")   # whisper wird übersprungen
+        self.assertTrue(self._status()["eingerichtet"])
+
+    def test_adresse_ohne_http_wird_ergaenzt(self):
+        ohne_schema = self.modell_url.replace("http://", "")
+        self.assertIn("mein-lokalmodell", self._sprechen(ohne_schema)["antwort"])
+        self.assertEqual(self._backends()["backends"]["lokal"]["base_url"], self.modell_url + "/v1")
+
+    def test_key_wird_erkannt_und_landet_nicht_in_backends_json(self):
+        web.HOSTER = (("tst_", "Testhost", self.modell_url + "/v1"),)
+        schluessel = "tst_" + "a" * 30
+        antwort = self._sprechen(schluessel)
+        self.assertIn("Testhost", antwort["antwort"])
+        self.assertIn("keys.json", antwort["antwort"])
+        datei = self._backends()
+        eintrag = list(datei["backends"].values())[0]
+        self.assertTrue(str(eintrag["api_key"]).startswith("config:"))
+        self.assertNotIn(schluessel, json.dumps(datei))
+        self.assertEqual(self.anfragen[-1]["auth"], "Bearer " + schluessel)
+
+    def test_unbrauchbare_eingabe_fragt_nochmal(self):
+        erst = self._sprechen("keine Ahnung")
+        self.assertIn("Was hast du?", erst["antwort"])
+        self.assertNotIn("Damit komme ich nicht weiter", erst["antwort"])   # höflich beim ersten Mal
+        zweit = self._sprechen("immer noch keine Ahnung")
+        self.assertIn("Damit komme ich nicht weiter", zweit["antwort"])
+        self.assertEqual(self._backends(), {})
+
+    def test_unbekannter_hoster_bekommt_die_frage(self):
+        antwort = self._sprechen("xyz_" + "b" * 40)
+        self.assertIn("Was hast du?", antwort["antwort"])
+
+    def test_erreichbare_adresse_ohne_modell_fragt_nach_dem_namen(self):
+        antwort = self._sprechen("http://127.0.0.1:1/v1")   # antwortet nicht
+        self.assertIn("Modellnamen", antwort["antwort"])
+        self.assertEqual(self._backends(), {})
+        danach = self._sprechen("qwen3-4b")
+        self.assertIn("qwen3-4b", danach["antwort"])
+        self.assertEqual(self._backends()["backends"]["lokal"]["model"], "qwen3-4b")
+
+
+class EinstellungenTest(unittest.TestCase):
+    """Endpunkte eintragen: das Dashboard schreibt backends.json, ohne Geheimnisse zurückzugeben."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        self.alt = {k: os.environ.get(k) for k in ("ALTAIR_HOME", "ALTAIR_BACKENDS", "ALTAIR_DB",
+                                                   "ALTAIR_WHISPER_URL", "ALTAIR_TTS_URL")}
+        for name in ("ALTAIR_WHISPER_URL", "ALTAIR_TTS_URL"):
+            os.environ.pop(name, None)
+        os.environ["ALTAIR_HOME"] = str(self.home)
+        os.environ["ALTAIR_BACKENDS"] = str(self.home / "backends.json")
+        os.environ["ALTAIR_DB"] = str(self.home / "altair.sqlite")
+        (self.home / "backends.json").write_text(json.dumps({
+            "default": "rig",
+            "backends": {"rig": {"base_url": "http://192.0.2.10:1234/v1",
+                                 "model": "gemma4-26b", "api_key": "env:MEIN_KEY"}},
+        }), encoding="utf-8")
+        self.server = web.bauen("127.0.0.1", 0, token="t")
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.basis = f"http://127.0.0.1:{self.server.server_port}"
+
+    def tearDown(self):
+        for schluessel, wert in self.alt.items():
+            if wert is None:
+                os.environ.pop(schluessel, None)
+            else:
+                os.environ[schluessel] = wert
+
+    def _get(self):
+        anfrage = urllib.request.Request(self.basis + "/api/einstellungen")
+        anfrage.add_header("X-Altair-Token", "t")
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return json.loads(antwort.read().decode())
+
+    def _post(self, koerper):
+        anfrage = urllib.request.Request(self.basis + "/api/einstellungen",
+                                         data=json.dumps(koerper).encode(), method="POST")
+        anfrage.add_header("X-Altair-Token", "t")
+        anfrage.add_header("Content-Type", "application/json")
+        with urllib.request.urlopen(anfrage, timeout=30) as antwort:
+            return json.loads(antwort.read().decode())
+
+    def _datei(self):
+        return json.loads((self.home / "backends.json").read_text(encoding="utf-8"))
+
+    def test_lesen_zeigt_werte_ohne_klartext_key(self):
+        daten = self._get()
+        self.assertEqual(daten["backend"]["base_url"], "http://192.0.2.10:1234/v1")
+        self.assertTrue(daten["backend"]["api_key"]["gesetzt"])
+        self.assertEqual(daten["backend"]["api_key"]["verweis"], "env:MEIN_KEY")
+        self.assertNotIn("sk-", json.dumps(daten))
+        self.assertIn("backends.json", daten["datei"])
+
+    def test_klartext_key_wird_nie_zurueckgegeben(self):
+        datei = self._datei()
+        datei["backends"]["rig"]["api_key"] = "sk-geheim-123"
+        (self.home / "backends.json").write_text(json.dumps(datei), encoding="utf-8")
+        daten = self._get()
+        self.assertNotIn("sk-geheim-123", json.dumps(daten))
+        self.assertEqual(daten["backend"]["api_key"]["verweis"], "***")
+
+    def test_sprache_eintragen_laesst_backend_unberuehrt(self):
+        self._post({"sprache": {"tts_art": "google", "tts_sprache": "de"}})
+        datei = self._datei()
+        self.assertEqual(datei["backends"]["rig"]["model"], "gemma4-26b")
+        self.assertEqual(datei["sprache"], {"tts_art": "google", "tts_sprache": "de"})
+
+    def test_leerer_key_behaelt_den_alten(self):
+        self._post({"backend": {"base_url": "http://127.0.0.1:8080/v1", "api_key": ""}})
+        self.assertEqual(self._datei()["backends"]["rig"]["api_key"], "env:MEIN_KEY")
+
+    def test_ohne_http_wird_abgelehnt(self):
+        with self.assertRaises(urllib.error.HTTPError) as fehler:
+            self._post({"backend": {"base_url": "192.0.2.10:1234"}})
+        self.assertEqual(fehler.exception.code, 400)
+        self.assertIn("http://", fehler.exception.read().decode())
+        self.assertEqual(self._datei()["backends"]["rig"]["base_url"],
+                         "http://192.0.2.10:1234/v1")
+
+    def test_tts_openai_ist_vorgabe_und_steht_nicht_in_der_datei(self):
+        self._post({"sprache": {"tts_art": "openai", "tts_url": "http://127.0.0.1:8086/v1/audio/speech"}})
+        block = self._datei()["sprache"]
+        self.assertNotIn("tts_art", block)
+        self.assertEqual(block["tts_url"], "http://127.0.0.1:8086/v1/audio/speech")
+
+    def test_status_kennt_den_neuen_endpunkt_sofort(self):
+        daten = self._post({"sprache": {"tts_art": "google"}})
+        self.assertTrue(daten["status"]["sprache"]["tts"]["gesetzt"])
+        self.assertEqual(daten["status"]["sprache"]["tts"]["art"], "google")
+
+    def test_leere_eingabe_wird_abgelehnt(self):
+        with self.assertRaises(urllib.error.HTTPError) as fehler:
+            self._post({"backend": {"base_url": ""}})
+        self.assertEqual(fehler.exception.code, 400)
+        self.assertIn("base_url", fehler.exception.read().decode())
+
+
 class GoogleTtsTest(unittest.TestCase):
     """Google Translate TTS: kein JSON, keine Key-Verwaltung, dafür Stücke aneinandergehängt."""
 
@@ -300,6 +536,11 @@ class DashboardTest(unittest.TestCase):
         os.environ["ALTAIR_HOME"] = str(self.home)
         os.environ["ALTAIR_DB"] = str(self.home / "altair.sqlite")
         os.environ["ALTAIR_BACKENDS"] = str(self.home / "backends.json")
+        # Eingerichtet, damit der Chat-Pfad läuft und nicht das Onboarding antwortet.
+        (self.home / "backends.json").write_text(json.dumps({
+            "default": "lokal",
+            "backends": {"lokal": {"base_url": "http://192.0.2.10:1234/v1", "model": "test"}},
+        }), encoding="utf-8")
 
         self.server = web.bauen("127.0.0.1", 0, token="testtoken")
         self.token = "testtoken"
@@ -351,9 +592,10 @@ class DashboardTest(unittest.TestCase):
         daten = json.loads(roh)
         self.assertTrue(daten["version"].startswith("altair "))
         self.assertIn("fakten", daten)
-        # ohne backends.json muss der Status trotzdem stehen, nur ohne Backend
-        self.assertIn("fehler", daten["backend"])
-        self.assertIn("eingerichtet", daten["backend"]["fehler"])
+        self.assertIn("eingerichtet", daten)
+        # Backend nicht erreichbar: trotzdem Status, nur ohne Verbindung
+        self.assertFalse(daten["backend"]["erreichbar"])
+        self.assertEqual(daten["backend"]["modell"], "test")
 
     def test_fakt_merken_auflisten_vergessen(self):
         code, roh = self._ruf("/api/memory", "POST", {"text": "ich teste das dashboard", "global": True})

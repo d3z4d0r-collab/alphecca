@@ -113,6 +113,44 @@ altair serve --offen    # öffnet den Browser gleich mit
 Ohne Tippen: im Zip liegt `Dashboard.cmd` (Windows) bzw. `dashboard.sh` (Linux) — Doppelklick,
 Browser geht auf, fertig.
 
+### Erststart: die Frage steht im Chat
+
+Ohne Backend ist die erste Nachricht im Dashboard die Frage — und die Antwort wird **direkt im Chat
+getippt**, ohne Datei, ohne Formular, ohne Terminal:
+
+```
+Du:  hallo
+alt: Bevor ich denken kann, brauche ich ein Backend — ich bringe keins mit.
+     Zwei Wege, beide direkt hier in den Chat:
+       · lokal — die Adresse deines Servers, z. B. http://192.0.2.10:1234/v1
+       · Hoster — dein API-Key, z. B. sk-… (OpenAI), gsk_… (Groq), sk-or-… (OpenRouter)
+     Was hast du?
+
+Du:  192.0.2.10:1234
+alt: Eingerichtet: gemma4-26b-a4b-abliterated
+     http://192.0.2.10:1234/v1
+```
+
+Was erkennt wird: `http://…` auch ohne Schema (`192.0.2.10:1234`), und Keys an ihrem Präfix
+(`gsk_` → Groq, `sk-or-` → OpenRouter, `sk-` → OpenAI). Danach wird `/models` gelesen und ein
+Chat-Modell gewählt (Whisper/TTS/Embedding fliegen raus).
+
+**Wenn das Auslesen nichts bringt**, gibt es drei Wege: Modellname auf Nachfrage, alles in einer
+Zeile (`<adresse> <modell>` bzw. `<key> <modell>`), oder das ✎-Formular. Ein Key landet in
+`keys.json` (Rechte 600) und nur als Verweis in `backends.json`.
+
+### Einstellungen im Dashboard
+
+Der ✎-Knopf in der Seitenleiste öffnet ein Formular: **Backend-Adresse, Modell, Key, Whisper-Adresse
+und -Modell, TTS-Adresse oder Google Translate, Stimme**. Speichern schreibt `backends.json` —
+atomar über eine Nachbardatei, damit ein Absturz keine halbe Konfiguration hinterlässt — und der
+Pfad steht unter dem Knopf, damit jeder weiß, wo die Datei liegt. Der Status aktualisiert sich
+sofort, ohne Neustart.
+
+Keys werden **nie im Klartext zurückgegeben**: steht einer drin, zeigt das Feld „gesetzt — leer
+lassen zum Behalten". Wer `env:GROQ_API_KEY` einträgt, hält den Schlüssel aus der Datei raus.
+Verweise (`env:…`, `config:…`) werden angezeigt, echte Werte nur als `***`.
+
 Chat mit Quittung pro Turn, Gedächtnis mit Löschknopf, Backend-Status mit Fenster und Budget —
 alles im Browser, ohne Node, ohne Flask, ohne Build. Der Server ist `http.server` aus der
 Standardbibliothek, das HTML steckt im Modul (deshalb funktioniert es auch in der Exe ohne
