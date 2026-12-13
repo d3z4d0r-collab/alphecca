@@ -68,6 +68,40 @@ der Nutzer will — dort verkleinert sich der Agent selbst:
 | 16k–32k | 8 | 800 Z | 6 |
 | ≥ 32k | 8 (`slim`) / 25 (`full`) | 600 / 1600 Z | 8 |
 
+## Installieren — drei Wege
+
+**1. Windows ohne Python: `altair.exe`** (aus dem neuesten Release, ~9 MB)
+
+Doppelklick, Python ist eingebacken. Beim ersten Start zwei Fragen (lokal oder Cloud, Pfad oder
+API-Key), danach läuft es. Windows zeigt bei nicht signierten Dateien „Windows hat den Start
+verhindert" → *Weitere Informationen* → *Trotzdem ausführen*. Wem das zu unheimlich ist: Weg 3.
+
+```
+altair.exe                # Chat
+altair.exe doctor         # Backend, Fenster, Gedächtnis prüfen
+altair.exe memory list    # was es sich gemerkt hat
+```
+
+**2. Mit Python 3.11+ (Linux, macOS, Windows): direkt aus dem Repo**
+
+```bash
+pip install git+https://github.com/d3z4d0r-collab/altair
+altair setup              # zwei Fragen: lokal oder Cloud, Pfad oder API-Key
+altair                    # chatten
+```
+
+Es gibt keine Abhängigkeiten außer der Standardbibliothek — `pip` lädt genau dieses eine Paket.
+Ohne Installation im System: `pipx run --spec git+https://github.com/d3z4d0r-collab/altair altair setup`.
+
+**3. Zip (nichts wird installiert, alles im Ordner)**
+
+Zip aus dem Release entpacken, dann `Start.cmd` (Windows) oder `./start.sh` (Linux) — braucht
+Python 3.11+. Gut für USB-Stick oder wenn nichts ins System geschrieben werden soll; Daten,
+Verlauf und Bilder landen im Unterordner `.daten`.
+
+Dieselbe Konfiguration für alle drei Wege: `altair setup` schreibt `backends.json`, `altair config
+zeigen` zeigt sie mit maskierten Keys, `altair doctor` sagt, ob das Backend wirklich antwortet.
+
 ## Loslegen
 
 ```bash
