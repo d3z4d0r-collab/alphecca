@@ -152,5 +152,25 @@ class TelegramTest(unittest.TestCase):
         self.assertEqual(len(self.be_seen), 1)             # nur der echte Turn kostet
 
 
+class PollBremseTest(unittest.TestCase):
+    def test_sofort_leere_antwort_bremst(self):
+        """Ein Server, der sofort leer antwortet, darf keine heiße Schleife auslösen."""
+        import time as zeit
+        from unittest import mock
+        from altair import telegram
+
+        aufrufe = []
+
+        def schnell(*a, **k):
+            aufrufe.append(zeit.time())
+            return {"ok": True, "result": []}
+
+        with mock.patch.object(telegram, "_api", schnell):
+            for _ in range(3):
+                telegram.hole_updates("http://x", "t", 0)
+        self.assertGreaterEqual(aufrufe[-1] - aufrufe[0], 1.0,
+                                "drei leere Abrufe in unter einer Sekunde = heiße Schleife")
+
+
 if __name__ == "__main__":
     unittest.main()

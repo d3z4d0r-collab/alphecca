@@ -17,6 +17,7 @@ Bewusst mit `argparse` aus der Standardbibliothek: keine Abhängigkeit, `--help`
     altair backend add …         Backend hinzufügen (wie im Assistenten)
     altair backend default NAME  Standard-Backend setzen
     altair backend remove NAME   Backend entfernen
+    altair telegram              Telegram-Bridge starten (Token von @BotFather)
     altair einbetten [--gpu]     Embedding-Modell laden und starten (CPU oder GPU)
     altair einbetten --stop      Embedding-Server beenden
 
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 import time
@@ -45,7 +47,7 @@ from typing import List, Optional
 from altair import konsole, registry
 
 BEFEHLE = ("chat", "setup", "doctor", "backend", "memory", "chats", "config", "version",
-           "update", "serve", "ui", "einbetten", "hilfe")
+           "update", "serve", "ui", "einbetten", "telegram", "hilfe")
 
 
 def _konfig_da() -> bool:
@@ -383,6 +385,27 @@ def cmd_config(args) -> int:
     return 2
 
 
+def cmd_telegram(args) -> int:
+    """Telegram-Bridge starten. Ein Token = ein Poller: dasselbe Token nie zweimal laufen lassen."""
+    from altair import telegram
+
+    token = (getattr(args, "token", "") or "").strip() or os.environ.get("ALTAIR_TG_TOKEN", "").strip()
+    if not token:
+        print("[FEHLER] Kein Token. Token von @BotFather holen und dann:\n"
+              "         altair telegram --token <token>      (oder ALTAIR_TG_TOKEN setzen)")
+        print("Wichtig: ein Bot-Token darf nur EIN Poller benutzen — läuft derselbe Bot schon "
+              "woanders, antwortet dieser hier nicht, sondern der andere.")
+        return 2
+    os.environ["ALTAIR_TG_TOKEN"] = token                       # main() liest die Umgebung
+    if getattr(args, "api", ""):
+        os.environ["ALTAIR_TG_API"] = args.api
+    try:
+        return telegram.main()
+    except KeyboardInterrupt:
+        print("\n[--] beendet")
+        return 0
+
+
 def cmd_einbetten(args) -> int:
     """Embedding-Modell holen und als lokalen Server starten — CPU oder GPU (Vulkan)."""
     from altair import einbetten, pfade, registry
@@ -571,6 +594,11 @@ def bauen() -> argparse.ArgumentParser:
         w.add_argument("--host", default="127.0.0.1")
         w.add_argument("--offen", action="store_true", help="Browser gleich öffnen")
         w.set_defaults(funktion=cmd_serve)
+
+    tg = unter.add_parser("telegram", help="Telegram-Bridge starten (Long-Poll)")
+    tg.add_argument("--token", default="", help="Bot-Token von @BotFather (oder ALTAIR_TG_TOKEN)")
+    tg.add_argument("--api", default="", help="API-Basis (nur für Tests)")
+    tg.set_defaults(funktion=cmd_telegram)
 
     eb = unter.add_parser("einbetten", help="Embedding-Modell laden und starten (CPU oder GPU)")
     eb.add_argument("--modell", choices=sorted(_modell_namen()), help="welches Modell")

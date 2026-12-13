@@ -46,6 +46,19 @@ aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
   Embedding-Server — Erkennung, Bereiche (global/Chat), Hybrid-Abruf, Deckel 600, Nachrüsten,
   Löschen (Notiz **und** Vektor), neuer Prozess findet alles wieder.
 
+## Unveröffentlicht auf `master` (nach 0.10.3)
+
+- **`altair telegram`** — die Bridge war bisher nur über `python -m altair.telegram` mit
+  `ALTAIR_TG_TOKEN` erreichbar, also am versprochenen CLI-Einstieg vorbei. Jetzt:
+  `altair telegram [--token …] [--api …]`, Token alternativ aus `ALTAIR_TG_TOKEN`.
+  Ohne Token kommt eine Anleitung samt Hinweis „ein Bot-Token = ein Poller".
+- **Poll-Bremse** — antwortet die Telegram-API sofort leer (kaputter Proxy, Attrappe), schlief die
+  Schleife nicht und lief heiß (gemessen: 1037 Abrufe in 12 s). Jetzt 0,5 s Pause, wenn eine leere
+  Antwort in unter einer Sekunde kam: gemessen 20 Abrufe in 10 s. Test: `PollBremseTest`.
+- Beides live gegen einen nachgebauten Telegram-Server geprüft (Long-Poll → `/hilfe` → Antwort an
+  Chat 4242). **Mit einem echten Bot-Token ist die Bridge weiterhin ungetestet.**
+- 175 Tests grün (3.11/3.13 Windows). Nächster Release: 0.11.0, inklusive Exe + Zip.
+
 ## Offen (ehrlich, mit Grund)
 
 - **ComfyUI ist nur gegen einen nachgebauten Server getestet.** Auf dem Rig des Eigentümers läuft

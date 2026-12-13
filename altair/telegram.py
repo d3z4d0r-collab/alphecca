@@ -83,9 +83,15 @@ def chat_fuer(chat_id: str, chats: Dict[str, Chat]) -> Chat:
 
 
 def hole_updates(basis: str, token: str, offset: int, wartezeit: int = 30) -> List[Dict[str, Any]]:
+    """Long-Poll. Antwortet der Server sofort leer (kaputter Proxy, Attrappe), kurz warten —
+    sonst läuft die Schleife heiß und ein echter Bot fängt sich ein Ratenlimit ein."""
+    beginn = time.time()
     antwort = _api(basis, token, "getUpdates", offset=offset, timeout=wartezeit,
                    allowed_updates=["message"])
-    return antwort.get("result") or []
+    updates = antwort.get("result") or []
+    if not updates and time.time() - beginn < 1.0:
+        time.sleep(0.5)
+    return updates
 
 
 def sende_foto(basis: str, token: str, chat_id: str, pfad: str, untertitel: str = "") -> None:
