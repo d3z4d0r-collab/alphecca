@@ -1,5 +1,9 @@
 # Wer pflegt das hier
 
+> **Zuständig: die Hermes-Cloud-Instanz „altair Repo-Pflege"** (30-Minuten-Cron auf Issues und PRs).
+> Der frühere lokale Pflege-Cron auf `H:/Agent/apps/altair-repo` ist abgeschaltet; lokale Profile
+> pflegen dieses Repo nicht mehr. Arbeitsregeln für jeden Agenten: `AGENTS.md`.
+>
 > **Aktueller Stand und Übergabe:** `HANDOVER.md`. Dort stehen Version, Commit, Hashes, was belegt
 > ist, was offen ist und welche Regeln beim Pflegen gelten. Nach jedem Release aktualisieren.
 

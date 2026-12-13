@@ -5,6 +5,15 @@ Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es ste
 und was als Nächstes dran ist. Nach jeder Änderung, die ein Release erzeugt, gehört der Stand hier
 aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
 
+## Wer pflegt
+
+Dieses Repo pflegt die **Hermes-Cloud-Instanz „altair Repo-Pflege"** (`cmwcyt1l…`, 30-Minuten-Cron
+auf Issues und Pull Requests, Dashboard `sublime-vice-3597--dash`). Der lokale Hermes-Cron
+`3c3f64184022` auf `H:/Agent/apps/altair-repo` ist **abgeschaltet** (pausiert, nicht gelöscht) — zwei
+Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Instanz dieses Nutzers ist gelöscht
+(Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo auf GitHub.
+Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
+
 ## Ist-Stand
 
 | | |
