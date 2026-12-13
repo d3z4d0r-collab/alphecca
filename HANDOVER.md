@@ -69,7 +69,12 @@ Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
 - **Hinweis statt nackter Fehler** — wer die letzte Backend-Zeile aus `backends.json` löscht,
   bekam `'backends' fehlt oder ist leer` ohne Weg zurück. Jetzt mit `altair setup`-Hinweis,
   gleiche Formulierung wie bei fehlender Datei. Test in `test_backend.py`.
-- 176 Tests grün (3.11/3.13 Windows). Nächster Release: 0.11.0, inklusive Exe + Zip.
+- **Sicherheitsfix gemergt (PR #2, fixes #1)** — mit `--host 0.0.0.0` lieferte `GET /` das
+  Web-Token im HTML, also an jeden im LAN. Nachgestellt vor dem Merge: gleiche Bindung, `GET /`
+  ohne Header → HTTP 200 **mit** Token im HTML; mit Fix → HTTP 401, kein Token, Anmeldefeld,
+  `POST /api/anmelden` setzt `HttpOnly`+`SameSite=Strict`, die API bleibt header-gebunden
+  (Cookie allein → 401). Loopback unverändert. **181 Tests grün**, Paketprüfung sauber.
+- Nächster Release: 0.11.0, inklusive Exe + Zip.
 
 ## Offen (ehrlich, mit Grund)
 
