@@ -185,7 +185,7 @@ ist er es nicht.
 [DATEN]     %LOCALAPPDATA%\dotore (beschreibbar)
 ```
 
-Belegt auf beiden Systemen: 34 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
+Belegt auf beiden Systemen: 69 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
 dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur: ok" — Windows spricht über die
 LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über `localhost`.
 
@@ -288,9 +288,10 @@ Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
 
 ## Stand
 
-`0.3.0` — Backend-Erkennung, Budget/Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
-Verlauf, Gedächtnis, Werkzeugrunde (Deckel 3), Telegram-Bridge, Windows- und Linux-Starter,
-34 Tests ohne Netz auf beiden Systemen.
+`0.5.0` — Backend-Erkennung, Budget/Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
+Verlauf, Gedächtnis, Werkzeugrunde (Deckel 3), Erststart-Assistent (bring your own Backend),
+Bilder über lokale ComfyUI, Bildwunsch-Erklärung ohne Quelle, Paketprüfung (Muster + trufflehog),
+Windows- und Linux-Starter, **69 Tests ohne Netz** — grün auf Linux 3.14 und Windows 3.13.
 
 Es fehlt: Erststart-UI (die Doctor-Felder als Webformular), Verpackung (Embeddable Python +
 `Start.cmd` statt unsignierter onefile-EXE), und ein zweiter Bot-Token für den Live-Test der
