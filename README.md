@@ -1,6 +1,6 @@
 # dotore
 
-**Ein Agent in rund 60 KB, der kein Modell mitbringt.**
+**Ein Agent in rund 80 KB, der kein Modell mitbringt.**
 
 Du hast ein Modell laufen — llama.cpp, LM Studio, Ollama, vLLM oder eine Cloud-API mit Key.
 dotore ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
