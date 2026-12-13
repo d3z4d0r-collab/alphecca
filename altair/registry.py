@@ -74,6 +74,35 @@ def einbetten_block() -> Dict[str, Any]:
     return block if isinstance(block, dict) else {}
 
 
+def sprache_block() -> Dict[str, Any]:
+    """Optionaler Block "sprache" (Whisper + TTS). altair bringt keine Modelle mit, nur die Adresse.
+
+    Reihenfolge: Umgebungsvariablen überschreiben die Datei — so kann man auf einem fremden
+    Rechner einen Endpunkt setzen, ohne backends.json anzufassen.
+    """
+    import os
+    block: Dict[str, Any] = {}
+    try:
+        daten = laden()
+        roh = daten.get("sprache")
+        if isinstance(roh, dict):
+            block.update({k: v for k, v in roh.items() if v})
+    except RegistryFehler:
+        pass
+    umgebung = {"whisper_url": "ALTAIR_WHISPER_URL",
+                "whisper_modell": "ALTAIR_WHISPER_MODELL",
+                "whisper_key": "ALTAIR_WHISPER_KEY",
+                "tts_url": "ALTAIR_TTS_URL",
+                "tts_modell": "ALTAIR_TTS_MODELL",
+                "tts_stimme": "ALTAIR_TTS_STIMME",
+                "tts_key": "ALTAIR_TTS_KEY"}
+    for feld, name in umgebung.items():
+        wert = os.environ.get(name)
+        if wert:
+            block[feld] = wert
+    return block
+
+
 def api_key(eintrag: Dict[str, Any]) -> str:
     """'config:FELD' oder 'env:NAME' — Klartext nur für lokale Endpunkte."""
     angabe = str((eintrag or {}).get("api_key") or "").strip()

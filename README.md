@@ -118,6 +118,69 @@ alles im Browser, ohne Node, ohne Flask, ohne Build. Der Server ist `http.server
 Standardbibliothek, das HTML steckt im Modul (deshalb funktioniert es auch in der Exe ohne
 Beidateien).
 
+### Dateien
+
+Textdateien per `+` in die Seitenleiste legen und mit `@datei:name` in den Chat ziehen:
+
+```
+Was steht in @datei:vertrag.md zur Kündigungsfrist?
+```
+
+Der Inhalt geht als Block in den Prompt — begrenzt auf 6.000 Zeichen pro Datei und 12.000 pro
+Turn, mit Hinweis im Text, wenn gekürzt wurde. Obergrenze 2 MB, nur Text (kein PDF, keine Bilder:
+dafür gäbe es ohne Abhängigkeiten keine saubere Lösung). Dateien liegen in `dateien/` im
+Datenordner, nicht im Modellkontext — der Agent sieht sie nur in dem Turn, in dem du sie nennst.
+
+### Whisper und TTS — Platzhalter, keine Modelle
+
+altair bringt kein Sprachmodell mit, also auch keine Stimme. Das Dashboard zeigt beide Knöpfe und
+sagt dir, **was** fehlt und **wohin** es gehört:
+
+```json
+{
+  "sprache": {
+    "whisper_url": "http://127.0.0.1:8084/v1",
+    "whisper_modell": "whisper-1",
+    "tts_url": "http://127.0.0.1:8086/v1/audio/speech",
+    "tts_modell": "qwen3-tts",
+    "tts_stimme": "alloy"
+  }
+}
+```
+
+**Geheimtipp für Whisper: Groq, im kostenlosen Kontingent.** OpenAI-kompatibel, kein eigener
+Server nötig, und das Modell ist gut:
+
+```json
+"sprache": {
+  "whisper_url": "https://api.groq.com/openai/v1",
+  "whisper_modell": "whisper-large-v3-turbo",
+  "whisper_key": "env:GROQ_API_KEY"
+}
+```
+
+Key in die Umgebung (`set GROQ_API_KEY=…` / `export GROQ_API_KEY=…`), nicht in die Datei. Live
+getestet: derselbe Aufruf, den das Dashboard macht, kommt als Transkript zurück. Ehrlich dazu:
+**das Audio geht dabei in die Cloud**, und Groqs Ratenlimits ändern sich — die aktuellen Zahlen
+stehen in der Groq-Konsole, nicht hier.
+
+**Bei TTS ist Groq kein Geheimtipp.** Orpheus gibt es dort (`/audio/speech`,
+`canopylabs/orpheus-v1-english`), aber: das Modell muss in der Konsole erst freigeschaltet werden
+(`requires terms acceptance`), es spricht **nur Englisch und Arabisch**, nimmt **maximal 200
+Zeichen** und liefert nur WAV. Für deutsche Antworten also unbrauchbar — dafür einen lokalen
+OpenAI-kompatiblen Sprachserver eintragen. Zu lange Texte lassen sich mit
+`"tts_max_zeichen": 200` kappen, statt einen 400er zu kassieren. Wer nichts aus dem Haus geben will, trägt
+stattdessen eine lokale Adresse ein (faster-whisper-server, LocalAI, llama.cpp mit Whisper-GGUF).
+
+Der Block steht in `backends.json` neben `"backends"`, oder per Umgebungsvariable
+`ALTAIR_WHISPER_URL` / `ALTAIR_WHISPER_KEY` / `ALTAIR_TTS_URL` / `ALTAIR_TTS_KEY`. Beides muss OpenAI-kompatibel sein: Whisper nimmt
+`multipart` an `<url>/audio/transcriptions` (wie faster-whisper-server, LocalAI, Groq, OpenAI),
+TTS bekommt `{"model", "input", "voice"}` und antwortet mit Audiodaten. Fehlerantworten werden
+im Dashboard im Klartext angezeigt (`HTTP 400: The model … requires terms acceptance …`), nicht
+als „HTTPError". Ist nichts eingetragen,
+bleiben Mikrofon und Vorlesen sichtbar, aber grau — mit dem Rezept daneben, statt einer leeren
+Seite.
+
 Zwei Entscheidungen, die du kennen solltest:
 
 - **Er lauscht nur auf `127.0.0.1`** und verlangt ein Zufallstoken, das im ausgelieferten HTML steht.
