@@ -1,6 +1,11 @@
 # altair
 
-**Ein Agent in rund 85 KB, der kein Modell mitbringt.**
+**Ein kontext-sparsamer, erweiterbarer Agent in rund 85 KB, der kein Modell mitbringt.**
+
+> **Bitte testen — gesucht sind Erfahrungen mit 12B-Modellen auf 12 GB VRAM.** Genau dort
+> zählt die Staffelung: ein 12B in Q4 belegt die Karte, das Fenster bleibt klein, und ein
+> Agent mit 25 Werkzeug-Schemas reißt den Turn ab. Wenn es bei dir bricht: Issue mit der
+> `[TURN]`-Zeile aus der Ausgabe.
 
 Du hast ein Modell laufen — llama.cpp, LM Studio, Ollama, vLLM oder eine Cloud-API mit Key.
 altair ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
@@ -346,6 +351,34 @@ Gemessenes Verhalten (qwen3-embed-0.6b + Gemma-4-26B, lokal):
 | „In welcher Stadt lebe ich?" | Kassel | Vektor (kein gemeinsames Wort) |
 | „Womit beschäftige ich mich gern?" | Schach mit meinem Sohn | Vektor |
 | „Erklär mir Bitcoins" | nichts | — |
+
+## Erweitern
+
+Alles, was altair kann, ist ein kleines Modul — Erweitern heißt: eine Datei anfassen, Tests laufen
+lassen, fertig. Keine Plugins, keine Registrierung, keine Reihenfolge zum Einhalten.
+
+**Ein Werkzeug hinzufügen** (drei Stellen in `altair/tools.py`):
+
+1. Funktion `def wetter(ort: str) -> str:` — sie gibt Text zurück, den das Modell liest.
+2. Ein Eintrag in `SCHEMAS` (Name, Beschreibung, JSON-Parameter) — was das Modell sieht.
+3. Ein Zweig in `ausfuehren(name, argumente)` — was tatsächlich läuft (Rückgabe: Text,
+   den das Modell liest; Fehler als Text, nicht als Traceback).
+
+Danach `python -m unittest discover -s altair/tests -t .`. Das Budget nimmt neue Werkzeuge
+automatisch auf; bei kleinen Fenstern werden sie weggelassen, statt den Turn zu sprengen.
+
+**Ein Backend hinzufügen** braucht keinen Code: `altair backend add --cloud --name groq
+--url https://api.groq.com/openai/v1 --model … --key-env GROQ_API_KEY`.
+
+**Gedächtnis erweitern**: neue Faktenmuster in `altair/gedaechtnis.py` (`FAKT_MUSTER`), neue
+Embedding-Modelle in `backends.json` unter `einbetten`. Die Schwelle gehört gemessen, nicht
+geraten — der Weg steht im Kopf von `altair/vektoren.py`.
+
+**Bilder**: `altair/comfy.py` spricht den Standard-Graph; andere Workflows brauchen eine eigene
+`_workflow()`-Funktion, der Rest bleibt.
+
+Was absichtlich fehlt: ein Plugin-System mit Ladereihenfolge, Hooks und Abhängigkeiten. Das ist
+die Stelle, an der kleine Agenten groß und langsam werden.
 
 ## Was es (noch) nicht kann — ehrlich
 
