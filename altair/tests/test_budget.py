@@ -88,7 +88,9 @@ class RegistryTest(unittest.TestCase):
         self.assertIn(registry.default(BEISPIEL_PFAD), registry.alle(BEISPIEL_PFAD))
 
     def test_unbekannter_alias_ist_leer(self):
-        self.assertEqual(registry.eintrag("gibtsnicht"), {})
+        """Ohne eigene Konfiguration (CI!) darf der Test nicht in die Registry des Nutzers greifen."""
+        from altair.registry import BEISPIEL_PFAD
+        self.assertEqual(registry.eintrag("gibtsnicht", BEISPIEL_PFAD), {})
 
 
 if __name__ == "__main__":

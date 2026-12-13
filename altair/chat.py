@@ -96,7 +96,8 @@ def alias_fuer_chat(chat_id: str, pfad: Optional[Path] = None) -> str:
 def alias_setzen(chat_id: str, alias: str, pfad: Optional[Path] = None) -> str:
     alias = (alias or "").strip().lower()
     if not registry.eintrag(alias):
-        return f"Unbekanntes Backend '{alias}'. Verfügbar: {", ".join(registry.alle())}"
+        bekannt = ", ".join(registry.alle())      # ausserhalb des f-strings: Python 3.11 kennt
+        return f"Unbekanntes Backend '{alias}'. Verfügbar: {bekannt}"   # keine gleichen Quotes
     conn = _db(pfad)
     conn.execute("insert into chat_backend (chat_id, alias) values (?,?) "
                  "on conflict(chat_id) do update set alias=excluded.alias", (chat_id, alias))

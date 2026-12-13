@@ -497,9 +497,24 @@ def main(argv: Optional[List[str]] = None) -> int:
                 break
         return cmd_chat(argparse.Namespace(chat=chat_id, text=werte, backend=alias,
                                            verlauf_loeschen=loeschen))
-    args = bauen().parse_args(werte)
+    parser = bauen()
+    # parse_known_args statt parse_args: Python 3.11 schluckt ein Positionsargument, das hinter
+    # einem Schalter steht ("memory add --global 'text'"), und bricht mit "unrecognized arguments"
+    # ab. Ab 3.12 geht es. Also Reste einsammeln — aber nur, wo sie hingehören.
+    args, reste = parser.parse_known_args(werte)
+    if any(r.startswith("-") for r in reste):
+        print("FEHLER: unbekannte Option: " + " ".join(r for r in reste if r.startswith("-")))
+        return 2
+    if reste:
+        if isinstance(getattr(args, "text", None), list):
+            args.text = list(args.text) + reste
+        elif getattr(args, "name", None) in (None, ""):
+            args.name = " ".join(reste)
+        else:
+            print("FEHLER: unbekannte Argumente: " + " ".join(reste))
+            return 2
     if not getattr(args, "funktion", None):
-        bauen().print_help()
+        parser.print_help()
         return 2
     return int(args.funktion(args) or 0)
 
