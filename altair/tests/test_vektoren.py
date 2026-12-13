@@ -15,6 +15,7 @@ import http.server
 import json
 import os
 import socketserver
+import sqlite3
 import tempfile
 import threading
 import unittest
@@ -138,6 +139,31 @@ class VektorTest(unittest.TestCase):
             self.assertGreaterEqual(vektoren.anzahl(conn), 1)
         finally:
             conn.close()          # Windows: offene Verbindung blockiert das Aufräumen
+
+    def test_vektor_anderer_dimension_wird_ignoriert(self):
+        """Nach einem Modellwechsel liegen Vektoren anderer Länge da — kosinus() würde sie
+        über zip() stillschweigend vergleichen und Unsinn liefern."""
+        verbindung = sqlite3.connect(":memory:")
+        vektoren._tabelle(verbindung)
+        verbindung.execute("create table notizen (id integer primary key, text text)")
+        verbindung.execute("insert into notizen(id, text) values(1, 'kurz')")
+        # Der Attrappen-Server liefert 3 Dimensionen; hier absichtlich 2.
+        vektoren.speichern(verbindung, 1, [0.9, 0.9], "alt")
+        treffer = vektoren.aehnliche(verbindung, "irgendwas", self.basis, "fake-embed")
+        self.assertEqual(treffer, {}, "Vektor falscher Dimension wurde verglichen")
+
+    def test_nachruesten_erneuert_alte_modell_vektoren(self):
+        verbindung = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(verbindung)
+        vektoren._tabelle(verbindung)
+        cur = verbindung.execute("insert into notizen(text, chat_id, bereich, ts) values(?,?,?,?)",
+                                 ("Ich mag Ananas.", "c1", "global", 0.0))
+        nid = int(cur.lastrowid)
+        vektoren.speichern(verbindung, nid, [0.1, 0.2, 0.3], "altes-modell")
+        neu = gedaechtnis.nachruesten(verbindung, {"basis": self.basis, "modell": "fake-embed"})
+        self.assertEqual(neu, 1)
+        modell = verbindung.execute("select modell from vektoren where notiz_id=?", (nid,)).fetchone()[0]
+        self.assertEqual(modell, "fake-embed")
 
     def test_ohne_endpunkt_kein_fehler(self):
         self._konfig(mit_embedding=False)

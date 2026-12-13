@@ -144,6 +144,10 @@ def aehnliche(conn: sqlite3.Connection, prompt: str, basis: str, modell: str,
             vektor = json.loads(roh)
         except Exception:                                             # noqa: BLE001
             continue
+        # Vektor aus einem anderen Modell (z. B. 384 Dim. bge-small gegen 1024 Dim. qwen3):
+        # kosinus() würde über zip() stillschweigend den kürzeren nehmen und Unsinn liefern.
+        if len(vektor) != len(frage_vektor):
+            continue
         wert = kosinus(frage_vektor, vektor)
         if wert >= schwelle:
             treffer[int(notiz_id)] = wert

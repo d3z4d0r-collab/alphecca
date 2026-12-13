@@ -8,11 +8,12 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
 
-from altair import gedaechtnis
+from altair import gedaechtnis, vektoren
 
 
 class FaktErkennungTest(unittest.TestCase):
@@ -108,6 +109,33 @@ class SpeicherTest(unittest.TestCase):
         chat.merken("c1", "Alter: ich bin 42 Jahre alt")
         block = chat.gedaechtnis("c1", 600, "Wie spät ist es?")
         self.assertEqual(block, "", "ohne Bezug darf nichts mitgeschickt werden")
+
+
+class ErkennungTest(unittest.TestCase):
+    def test_umstandswort_zwischen_verb_und_gern(self):
+        """„ich trinke morgens gern Kaffee" fiel durch, weil das Muster das gern direkt hinter dem Verb wollte."""
+        for satz in ("ich trinke morgens gern Kaffee",
+                     "Ich esse abends gern Nudeln mit Pesto",
+                     "ich trinke eigentlich am liebsten Tee"):
+            gefunden = gedaechtnis.fakten_aus(satz)
+            self.assertTrue(gefunden, f"nicht erkannt: {satz}")
+            self.assertIn("Essen/Trinken", gefunden[0])
+
+    def test_kein_fakt_bei_beilaeufigem_gerede(self):
+        for satz in ("wie spät ist es?", "rechne 2+2", "erzähl mir einen Witz"):
+            self.assertEqual(gedaechtnis.fakten_aus(satz), [], f"falsch erkannt: {satz}")
+
+    def test_loeschen_nimmt_den_vektor_mit(self):
+        verbindung = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(verbindung)
+        vektoren._tabelle(verbindung)
+        cur = verbindung.execute("insert into notizen(text, chat_id, bereich, ts) values(?,?,?,?)",
+                                 ("Ich mag Ananas.", "c1", "global", 0.0))
+        nid = int(cur.lastrowid)
+        vektoren.speichern(verbindung, nid, [0.1, 0.2], "m")
+        self.assertEqual(vektoren.anzahl(verbindung), 1)
+        self.assertEqual(gedaechtnis.loeschen(verbindung, nid), 1)
+        self.assertEqual(vektoren.anzahl(verbindung), 0)
 
 
 if __name__ == "__main__":

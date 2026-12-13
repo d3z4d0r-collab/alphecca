@@ -295,6 +295,7 @@ def cmd_memory(args) -> int:
         return 0
 
     if args.aktion == "forget":
+        from altair import gedaechtnis
         if not args.id and args.text:
             try:
                 args.id = int(args.text[0])
@@ -305,11 +306,8 @@ def cmd_memory(args) -> int:
             return 2
         conn = _db()
         try:
-            vektoren.stand(conn)             # Tabelle sicherstellen, bevor gelöscht wird
-            cur = conn.execute("delete from notizen where id=?", (args.id,))
-            conn.execute("delete from vektoren where notiz_id=?", (args.id,))
+            anzahl = gedaechtnis.loeschen(conn, args.id)     # Notiz + Vektor
             conn.commit()
-            anzahl = cur.rowcount
         finally:
             conn.close()
         print(f"[OK] {anzahl} Fakt(en) gelöscht" if anzahl else "[INFO] ID nicht gefunden")

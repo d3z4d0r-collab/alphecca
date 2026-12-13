@@ -1684,12 +1684,10 @@ class Handler(BaseHTTPRequestHandler):
             self._fehler("keine gültige ID")
             return
         try:
-            from altair import vektoren
+            from altair import gedaechtnis
             conn = _db()
             try:
-                vektoren.stand(conn)
-                conn.execute("delete from vektoren where notiz_id = ?", (nid,))
-                treffer = conn.execute("delete from notizen where id = ?", (nid,)).rowcount
+                treffer = gedaechtnis.loeschen(conn, nid)     # Notiz + Vektor
                 conn.commit()
             finally:
                 conn.close()

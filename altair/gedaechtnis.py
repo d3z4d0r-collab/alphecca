@@ -41,8 +41,10 @@ FAKT_MUSTER: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\bich (mag|liebe|bevorzuge)\s+([\wäöüß\-, ]{2,50})", re.I), "Vorliebe"),
     # „ich esse für mein Leben gern Ananas auf Pizza" — der häufigste Fall, und mein Muster
     # kannte ihn nicht. Essen/Trinken/Hobby sind die Fakten, nach denen wirklich gefragt wird.
-    (re.compile(r"\bich (esse|trinke)\s+(für mein leben gern\s+|am liebsten\s+|sehr gern\s+|"
-                r"gern\s+|gerne\s+)([\wäöüß\-, ]{2,50})", re.I), "Essen/Trinken"),
+    # Ein Umstandswort dazwischen ist der Normalfall: „ich trinke MORGENS gern Kaffee" fiel durch,
+    # weil das Muster das „gern" direkt hinter dem Verb erwartete.
+    (re.compile(r"\bich (esse|trinke)\s+(?:[\wäöüß]{3,12}\s+)?(für mein leben gern\s+|am liebsten\s+|"
+                r"sehr gern\s+|gern\s+|gerne\s+)([\wäöüß\-, ]{2,50})", re.I), "Essen/Trinken"),
     (re.compile(r"\bmein lieblings\w+ ist\s+([\wäöüß\-, ]{2,50})", re.I), "Liebling"),
     (re.compile(r"\bich (spiele|höre|lese|schaue|fahre)\s+(gern|gerne|am liebsten)\s+"
                 r"([\wäöüß\-, ]{2,50})", re.I), "Hobby"),
@@ -141,9 +143,14 @@ def nachruesten(conn: sqlite3.Connection, einbetter: Dict[str, Any], max_n: int 
     if not einbetter:
         return 0
     vektoren._tabelle(conn)                    # Tabelle erst anlegen, dann joinen
+    modell = str(einbetter.get("modell") or "")
+    # Fehlende UND veraltete: nach einem Modellwechsel stehen alte Vektoren noch da, passen aber
+    # nicht mehr zur Frage. Ohne Modellnamen (fremder Endpunkt ohne Angabe) bleibt es beim Fehlen.
+    bedingung = "v.notiz_id is null" + (" or v.modell != ?" if modell else "")
+    parameter = ((modell, max_n) if modell else (max_n,))
     fehlend = list(conn.execute(
         "select n.id, n.text from notizen n left join vektoren v on v.notiz_id = n.id "
-        "where v.notiz_id is null order by n.id desc limit ?", (max_n,)))
+        f"where {bedingung} order by n.id desc limit ?", parameter))
     if not fehlend:
         return 0
     vektoren_liste = vektoren.einbetten([t for _, t in fehlend], einbetter.get("basis", ""),
@@ -153,6 +160,17 @@ def nachruesten(conn: sqlite3.Connection, einbetter: Dict[str, Any], max_n: int 
     for (notiz_id, _), vek in zip(fehlend, vektoren_liste):
         vektoren.speichern(conn, int(notiz_id), vek, einbetter.get("modell", ""))
     return len(vektoren_liste)
+
+
+def loeschen(conn: sqlite3.Connection, notiz_id: int) -> int:
+    """Notiz **und** ihren Vektor entfernen.
+
+    Ein „vergiss das" darf den Fingerabdruck nicht liegen lassen: der Vektor im Speicher ist die
+    Aussage in Zahlenform. Rückgabe: wie viele Notizen getroffen wurden.
+    """
+    vektoren._tabelle(conn)                    # Tabelle sicherstellen, bevor gelöscht wird
+    conn.execute("delete from vektoren where notiz_id = ?", (int(notiz_id),))
+    return conn.execute("delete from notizen where id = ?", (int(notiz_id),)).rowcount
 
 
 def _zeilen(conn: sqlite3.Connection, chat_id: str) -> List[str]:
