@@ -573,6 +573,14 @@ class DashboardTest(unittest.TestCase):
             return fehler.code, fehler.read().decode("utf-8")
 
     # ---- Tests -------------------------------------------------------------------------
+    def test_schmales_fenster_hat_eine_eigene_regel(self):
+        """Im Vorschau-Pane ist das Fenster schmal — die Seitenleiste muss weichen, nicht die Eingabe."""
+        code, roh = self._ruf("/")
+        self.assertEqual(code, 200)
+        self.assertIn("@media (max-width:820px)", roh)
+        self.assertIn("flex-direction:column", roh)      # Seitenleiste nach oben
+        self.assertIn("min-width:0", roh)                # Textfeld darf schrumpfen, nicht verschwinden
+
     def test_seite_enthaelt_token(self):
         code, seite = self._ruf("/", token=False)
         self.assertEqual(code, 200)

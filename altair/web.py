@@ -64,8 +64,8 @@ SEITE = """<!doctype html>
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);
        font:15px/1.55 "Segoe UI",system-ui,sans-serif;height:100vh;display:flex}
-  aside{width:320px;flex:0 0 320px;border-right:1px solid var(--rand);padding:16px;
-        overflow-y:auto;background:var(--panel)}
+  aside{width:clamp(220px,26vw,320px);flex:0 0 clamp(220px,26vw,320px);
+        border-right:1px solid var(--rand);padding:16px;overflow-y:auto;background:var(--panel)}
   aside h1{font-size:17px;margin:0 0 2px;letter-spacing:.4px}
   aside .unter{color:var(--leise);font-size:12px;margin-bottom:14px}
   .karte{border:1px solid var(--rand);border-radius:10px;padding:10px 12px;margin-bottom:12px}
@@ -96,8 +96,18 @@ SEITE = """<!doctype html>
   .sprache-zeile{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:6px}
   .sprache-zeile .punkt{width:7px;height:7px;border-radius:50%;background:var(--fehler)}
   .sprache-zeile .punkt.an{background:var(--akzent)}
-  main{flex:1;display:flex;flex-direction:column;min-width:0}
-  #verlauf{flex:1;overflow-y:auto;padding:24px 28px;display:flex;flex-direction:column;gap:14px}
+  main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  /* Schmale Fenster (Vorschau-Pane, halbierter Bildschirm): Seitenleiste nach oben,
+     Eingabe bleibt unten stehen und wird nicht von der Seitenleiste erdrückt. */
+  @media (max-width:820px){
+    body{flex-direction:column;overflow:hidden}
+    aside{width:auto;flex:0 0 auto;max-height:38vh;border-right:none;
+          border-bottom:1px solid var(--rand)}
+    main{flex:1 1 auto;min-height:0}
+    #verlauf{padding:14px 12px}
+  }
+  #verlauf{flex:1 1 auto;min-height:0;overflow-y:auto;padding:24px 28px;
+           display:flex;flex-direction:column;gap:14px}
   .msg{max-width:min(760px,86%);padding:11px 14px;border-radius:12px;white-space:pre-wrap;
        overflow-wrap:anywhere;position:relative}
   .msg.nutzer{align-self:flex-end;background:var(--nutzer)}
@@ -108,9 +118,17 @@ SEITE = """<!doctype html>
   .msg .vorlesen:hover{opacity:1;color:var(--akzent)}
   .quittung{font-family:ui-monospace,monospace;font-size:11px;color:var(--leise);margin-top:6px;
             padding-right:22px}
-  form{display:flex;gap:10px;padding:16px 24px 20px;border-top:1px solid var(--rand)}
-  textarea{flex:1;resize:none;height:56px;background:var(--panel);color:var(--text);
-           border:1px solid var(--rand);border-radius:10px;padding:14px;font:inherit}
+  form{display:flex;gap:10px;padding:16px 24px 20px;border-top:1px solid var(--rand);
+       flex:0 0 auto}
+  textarea{flex:1 1 auto;min-width:0;resize:none;height:56px;background:var(--panel);
+           color:var(--text);border:1px solid var(--rand);border-radius:10px;padding:14px;
+           font:inherit}
+  @media (max-width:520px){
+    form{gap:6px;padding:10px 12px 12px}
+    textarea{padding:10px;height:48px}
+    button.mikro{width:44px;font-size:16px}
+    button.senden{padding:0 14px}
+  }
   textarea:focus{outline:1px solid var(--akzent)}
   button.senden{background:var(--akzent);color:#0b1017;border:0;border-radius:10px;
                 padding:0 22px;font-weight:700;cursor:pointer}
