@@ -434,7 +434,10 @@ MIKRO.onclick = async () => {
   MIKRO.onclick = () => { if (aufnahme.state === "recording") { aufnahme.stop(); } };
 };
 
+// Zweimal: einmal sofort, einmal wenn die Seite fertig ist. Ein einzelner Aufruf kann
+// verschluckt werden, wenn der Browser die Seite noch zusammensetzt — dann steht „lade Status …".
 status();
+window.addEventListener("load", () => { status(); EINGABE.focus(); });
 EINGABE.focus();
 </script>
 </body>
@@ -599,6 +602,38 @@ def _registry_eintrag(alias: str) -> Dict[str, Any]:
     return registry.eintrag(alias) or {}
 
 
+def _gedaechtnis_kurz() -> Dict[str, Any]:
+    """Nur zählen — für den ersten Aufbau der Seite, ohne den Embedding-Endpunkt anzupingen."""
+    from altair import vektoren
+    try:
+        conn = _db()
+        try:
+            vektoren.stand(conn)
+            notizen = conn.execute("select count(*) from notizen").fetchone()[0]
+            vek = conn.execute("select count(*) from vektoren").fetchone()[0]
+        finally:
+            conn.close()
+    except Exception as exc:                                        # noqa: BLE001
+        return {"fehler": f"nicht lesbar ({exc.__class__.__name__})"}
+    return {"fakten": notizen, "vektoren": vek, "dim": 0, "modell": "", "aktiv": None,
+            "note": "Vektor-Endpunkt wird geprüft …"}
+
+
+def _gedaechtnis_lang() -> Dict[str, Any]:
+    from altair import doctor
+    try:
+        g = doctor.gedaechtnis()
+    except Exception as exc:                                        # noqa: BLE001
+        return {"fehler": f"nicht lesbar ({exc.__class__.__name__})"}
+    return {"fakten": g.get("notizen", 0),
+            "vektoren": g.get("vektoren", 0),
+            "dim": g.get("dim") or 0,
+            "modell": g.get("modell") or "",
+            "aktiv": bool(g.get("erreichbar")),
+            "note": ("Vektoren aktiv" if g.get("erreichbar")
+                     else "ohne Vektor-Endpunkt — Stichwortsuche")}
+
+
 def _status(schnell: bool = False) -> dict:
     from altair import doctor, registry
 
@@ -634,19 +669,7 @@ def _status(schnell: bool = False) -> dict:
                               "quelle": bericht.get("fenster_quelle") or ""}
     except Exception as exc:                                        # noqa: BLE001
         daten["backend"] = {"fehler": f"nicht eingerichtet ({exc.__class__.__name__})"}
-    try:
-        g = doctor.gedaechtnis()
-        daten["gedaechtnis"] = {
-            "fakten": g.get("notizen", 0),
-            "vektoren": g.get("vektoren", 0),
-            "dim": g.get("dim") or 0,
-            "modell": g.get("modell") or "",
-            "aktiv": bool(g.get("erreichbar")),
-            "note": ("Vektoren aktiv" if g.get("erreichbar")
-                     else "ohne Vektor-Endpunkt — Stichwortsuche"),
-        }
-    except Exception as exc:                                        # noqa: BLE001
-        daten["gedaechtnis"] = {"fehler": f"nicht lesbar ({exc.__class__.__name__})"}
+    daten["gedaechtnis"] = _gedaechtnis_kurz() if schnell else _gedaechtnis_lang()
     try:
         conn = _db()
         try:
