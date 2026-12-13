@@ -179,6 +179,51 @@ class ErstesSchiff(unittest.TestCase):
         self.assertEqual(stand["installiert"], [])
         self.assertFalse(stand["laeuft"])
 
+    def test_geraetwechsel_startet_neu_statt_den_alten_zu_benutzen(self):
+        """Regression: 'einbetten --gpu' bei laufendem CPU-Server meldete 'gpu', ohne neu zu starten."""
+        gerufen = []
+        alt = {n: getattr(einbetten, n) for n in
+               ("stand", "stoppen", "laden", "_spawnen", "warten")}
+
+        class Prozess:
+            pid = 4242
+
+        einbetten.stand = lambda: {"laeuft": True,
+                                   "server": {"modell_key": "qwen3-0.6b", "geraet": "cpu"}}
+        einbetten.stoppen = lambda: (gerufen.append("gestoppt"), True)[1]
+        einbetten.laden = lambda m, g, fortschritt=None: (gerufen.append(f"geladen:{g}"),
+            {"server": "x", "modell": "y", "modell_key": "qwen3-0.6b",
+             "dim": 1024, "geraet": g})[1]
+        einbetten._spawnen = lambda befehl_, cwd: (
+            gerufen.append("ngl:" + befehl_[befehl_.index("-ngl") + 1]), Prozess())[1]
+        einbetten.warten = lambda port, sekunden=0: True
+        try:
+            info = einbetten.starten("qwen3-0.6b", "gpu", port=8099)
+        finally:
+            for name, wert in alt.items():
+                setattr(einbetten, name, wert)
+        self.assertIn("gestoppt", gerufen)
+        self.assertIn("ngl:99", gerufen)
+        self.assertEqual(info["geraet"], "gpu")
+
+    def test_gleiches_geraet_und_modell_bleibt_stehen(self):
+        """Läuft derselbe Server schon, wird nichts neu gestartet."""
+        gerufen = []
+        alt = {n: getattr(einbetten, n) for n in ("stand", "stoppen", "laden", "_spawnen")}
+        einbetten.stand = lambda: {"laeuft": True,
+                                   "server": {"modell_key": "qwen3-0.6b", "geraet": "cpu",
+                                              "port": 8085}}
+        einbetten.stoppen = lambda: (gerufen.append("gestoppt"), True)[1]
+        einbetten.laden = lambda *a, **k: gerufen.append("geladen") or {}
+        einbetten._spawnen = lambda *a, **k: gerufen.append("gestartet")
+        try:
+            info = einbetten.starten("qwen3-0.6b", "cpu")
+        finally:
+            for name, wert in alt.items():
+                setattr(einbetten, name, wert)
+        self.assertEqual(gerufen, [])
+        self.assertEqual(info["port"], 8085)
+
     def test_lokaler_stand_ohne_serverdatei_ist_leer(self):
         self.assertEqual(einbetten.lokaler_stand(), {})
 

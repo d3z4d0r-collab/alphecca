@@ -343,7 +343,9 @@ def starten(modell: str = STANDARD_MODELL, geraet: str = "cpu", port: Optional[i
     vorhanden = stand()
     if vorhanden.get("laeuft") and vorhanden.get("server"):
         alt = vorhanden["server"]
-        if alt.get("modell_key") == _modell_key(modell):
+        # Modell UND Gerät müssen passen — sonst hätte "einbetten --gpu" den laufenden
+        # CPU-Server weiterbenutzt und gemeldet, es liefe auf der GPU.
+        if alt.get("modell_key") == _modell_key(modell) and alt.get("geraet") == geraet:
             return alt                                            # läuft schon, nichts tun
         stoppen()
 

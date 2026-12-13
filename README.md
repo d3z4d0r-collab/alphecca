@@ -130,10 +130,10 @@ altair einbetten --stop
 Im Dashboard steht dieselbe Wahl als Karte **Vektoren** (Modell, Gerät, Laden & starten) mit
 Fortschritt in MB.
 
-| Modell | Größe | Dimensionen | Sprachen | gemessen auf CPU |
-|---|---|---|---|---|
-| `qwen3-0.6b` (Standard) | 639 MB | 1024 | mehrsprachig, auch deutsch | ~60 ms pro Text |
-| `bge-small` | 37 MB | 384 | englisch | ~7 ms pro Text |
+| Modell | Größe | Dimensionen | Sprachen | CPU | GPU (Vulkan) |
+|---|---|---|---|---|---|
+| `qwen3-0.6b` (Standard) | 639 MB | 1024 | mehrsprachig, auch deutsch | 223 ms / 4 Texte | **46 ms / 4 Texte** |
+| `bge-small` | 37 MB | 384 | englisch | ~27 ms / 4 Texte | nicht gemessen |
 
 Was dabei geladen wird: `llama-server` von llama.cpp (25,7 MB CPU / 39 MB Vulkan, neueste Release
 mit passendem Asset — die „latest"-Release ist nur ein Zeiger und hat keine Binaries) und die
