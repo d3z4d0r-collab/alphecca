@@ -495,9 +495,19 @@ def main(argv: Optional[List[str]] = None) -> int:
     konsole.utf8()
     konsole.verlange_python()
     werte = list(sys.argv[1:] if argv is None else argv)
-    if not werte:                                   # ohne Argument: Chat/Assistent
-        return cmd_chat(argparse.Namespace(chat="cli", text=[], backend=None,
-                                           verlauf_loeschen=False))
+    if not werte:                                   # Doppelklick auf die Exe
+        try:
+            registry.default()                      # wirft RegistryFehler, wenn nichts da ist
+        except registry.RegistryFehler:
+            return cmd_chat(argparse.Namespace(chat="cli", text=[], backend=None,
+                                               verlauf_loeschen=False))   # Assistent
+        print("altair — ein Agent, der dein eigenes Modell benutzt.\n")
+        print("  altair serve --offen     Dashboard im Browser (Chat + Gedaechtnis)")
+        print("  altair \"Sag nur: ok\"     ein Turn in der Konsole")
+        print("  altair setup             Backend einrichten")
+        print("  altair doctor            pruefen, was fehlt")
+        print("\nAlle Befehle:  altair hilfe")
+        return 2
     if werte[0] in ("-h", "--help", "help"):
         bauen().print_help()
         return 0

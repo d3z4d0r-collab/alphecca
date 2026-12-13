@@ -110,6 +110,9 @@ altair serve            # http://127.0.0.1:8765
 altair serve --offen    # öffnet den Browser gleich mit
 ```
 
+Ohne Tippen: im Zip liegt `Dashboard.cmd` (Windows) bzw. `dashboard.sh` (Linux) — Doppelklick,
+Browser geht auf, fertig.
+
 Chat mit Quittung pro Turn, Gedächtnis mit Löschknopf, Backend-Status mit Fenster und Budget —
 alles im Browser, ohne Node, ohne Flask, ohne Build. Der Server ist `http.server` aus der
 Standardbibliothek, das HTML steckt im Modul (deshalb funktioniert es auch in der Exe ohne

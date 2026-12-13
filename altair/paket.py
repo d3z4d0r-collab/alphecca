@@ -30,7 +30,8 @@ from altair import konsole                                            # noqa: E4
 
 # Nur diese Pfade kommen ins Paket. Alles andere bleibt auf dem eigenen Rechner.
 WHITELIST = ["README.md", "LICENSE", "pyproject.toml", ".gitignore", "backends.example.json",
-             "Start.cmd", "run_tests.cmd", "start.sh", "run_tests.sh", "altair"]
+             "Start.cmd", "run_tests.cmd", "start.sh", "run_tests.sh",
+             "Dashboard.cmd", "dashboard.sh", "altair"]
 
 VERBOTEN_DATEI = re.compile(r"(^|/)(backends\.json|keys\.json|.*\.sqlite|.*\.db|.*\.env)$")
 VERBOTEN_INHALT = [

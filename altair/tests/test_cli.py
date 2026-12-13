@@ -17,6 +17,32 @@ from pathlib import Path
 
 from altair import cli
 
+BEISPIEL = Path(__file__).resolve().parents[2] / "backends.example.json"
+
+
+class OhneBefehlTest(unittest.TestCase):
+    def test_doppelklick_zeigt_den_naechsten_schritt(self):
+        """Ohne Argumente (Doppelklick auf die Exe) eine kurze Anleitung statt der Optionsliste."""
+        alt = os.environ.get("ALTAIR_HOME")
+        zuhause = Path(tempfile.mkdtemp())
+        (zuhause / "backends.json").write_text(BEISPIEL.read_text(encoding="utf-8"),
+                                              encoding="utf-8")
+        os.environ["ALTAIR_HOME"] = str(zuhause)
+        try:
+            puffer = io.StringIO()
+            with contextlib.redirect_stdout(puffer):
+                code = cli.main([])
+            aus = puffer.getvalue()
+        finally:
+            if alt is None:
+                os.environ.pop("ALTAIR_HOME", None)
+            else:
+                os.environ["ALTAIR_HOME"] = alt
+        self.assertEqual(code, 2)
+        self.assertIn("altair serve --offen", aus)
+        self.assertIn("altair setup", aus)
+        self.assertNotIn("usage:", aus)
+
 
 class CliTest(unittest.TestCase):
     def setUp(self):
