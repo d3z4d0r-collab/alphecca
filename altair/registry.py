@@ -43,7 +43,10 @@ def laden(pfad: Optional[Path] = None) -> Dict[str, Any]:
     except json.JSONDecodeError as exc:
         raise RegistryFehler(f"{p.name} ist kein gültiges JSON: {exc}") from exc
     if not isinstance(daten.get("backends"), dict) or not daten["backends"]:
-        raise RegistryFehler(f"{p.name}: 'backends' fehlt oder ist leer")
+        # Derselbe Hinweis wie bei fehlender Datei: wer die letzte Backend-Zeile gelöscht hat,
+        # soll nicht mit einer nackten Fehlermeldung dastehen.
+        raise RegistryFehler(f"{p.name}: 'backends' fehlt oder ist leer —\n"
+                             f"  Einmal einrichten: altair setup")
     for alias, eintrag in daten["backends"].items():
         for feld in PFLICHT:
             if not (eintrag or {}).get(feld):

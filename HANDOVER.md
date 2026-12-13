@@ -57,7 +57,10 @@ aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
   Antwort in unter einer Sekunde kam: gemessen 20 Abrufe in 10 s. Test: `PollBremseTest`.
 - Beides live gegen einen nachgebauten Telegram-Server geprüft (Long-Poll → `/hilfe` → Antwort an
   Chat 4242). **Mit einem echten Bot-Token ist die Bridge weiterhin ungetestet.**
-- 175 Tests grün (3.11/3.13 Windows). Nächster Release: 0.11.0, inklusive Exe + Zip.
+- **Hinweis statt nackter Fehler** — wer die letzte Backend-Zeile aus `backends.json` löscht,
+  bekam `'backends' fehlt oder ist leer` ohne Weg zurück. Jetzt mit `altair setup`-Hinweis,
+  gleiche Formulierung wie bei fehlender Datei. Test in `test_backend.py`.
+- 176 Tests grün (3.11/3.13 Windows). Nächster Release: 0.11.0, inklusive Exe + Zip.
 
 ## Offen (ehrlich, mit Grund)
 

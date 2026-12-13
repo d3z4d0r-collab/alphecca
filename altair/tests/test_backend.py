@@ -7,11 +7,13 @@ dem Rig funktioniert, wo ich sie von Hand ausprobiert habe.
 from __future__ import annotations
 
 import json
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-from altair import backend
+from altair import backend, registry
 
 PROPS = {
     "default_generation_settings": {"n_ctx": 8192},
@@ -107,6 +109,17 @@ class BackendTest(unittest.TestCase):
         info = backend.probe("")
         self.assertFalse(info.erreichbar)
         self.assertEqual(info.fehler, "keine base_url")
+
+
+class LeereDateiHinweisTest(unittest.TestCase):
+    def test_fehlendes_backends_nennt_den_weg_zurueck(self):
+        """Wer die letzte Backend-Zeile löscht, braucht einen Hinweis, keinen nackten Fehler."""
+        with tempfile.TemporaryDirectory() as ordner:
+            p = Path(ordner) / "backends.json"
+            p.write_text('{"sprache": {"tts_sprache": "de"}}', encoding="utf-8")
+            with self.assertRaises(registry.RegistryFehler) as ctx:
+                registry.laden(p)
+            self.assertIn("altair setup", str(ctx.exception))
 
 
 if __name__ == "__main__":
