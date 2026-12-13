@@ -39,6 +39,13 @@ jobs:
       - name: Exe bauen
         run: python -m PyInstaller --onefile --console --name altair --paths . altair/__main__.py
 
+      - name: Exe startet (Rauchtest)
+        shell: pwsh
+        run: |
+          $out = & .\dist\altair.exe version 2>&1
+          if ($LASTEXITCODE -ne 0) { Write-Error "Exe startet nicht (Exit $LASTEXITCODE): $out" }
+          $out | Select-Object -First 1
+
       - name: Zip bauen
         run: python -m altair.paket
 
