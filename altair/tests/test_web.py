@@ -721,3 +721,70 @@ class DashboardTest(unittest.TestCase):
         text, benutzt = web.datei_kontext("@datei:gibtsnicht.txt bitte lesen")
         self.assertIn("nicht gefunden", text)
         self.assertEqual(benutzt, [])
+
+
+class LanTokenTest(unittest.TestCase):
+    """`--host 0.0.0.0`: das HTML darf das Token nicht mehr an jeden im Netz ausliefern.
+
+    Vorher lieferte `GET /` die Seite samt `const TOKEN = "…"` an jeden, der die Adresse kannte —
+    und mit diesem Token war die ganze API offen. Jetzt kommt ohne Token nur das Anmeldefeld.
+    """
+
+    def setUp(self):
+        self.token = "geheim-0815"
+        self.server = web.bauen("0.0.0.0", 0, token=self.token)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        self.basis = f"http://127.0.0.1:{self.server.server_port}"
+
+    def _ruf(self, pfad: str, methode: str = "GET", daten: Optional[dict] = None,
+             kopf: Optional[dict] = None):
+        rumpf = json.dumps(daten).encode() if daten is not None else None
+        anfrage = urllib.request.Request(self.basis + pfad, data=rumpf, method=methode)
+        if rumpf:
+            anfrage.add_header("Content-Type", "application/json")
+        for name, wert in (kopf or {}).items():
+            anfrage.add_header(name, wert)
+        try:
+            with urllib.request.urlopen(anfrage, timeout=15) as antwort:
+                return antwort.status, antwort.read().decode("utf-8"), antwort.headers.get("Set-Cookie")
+        except urllib.error.HTTPError as fehler:
+            return fehler.code, fehler.read().decode("utf-8"), fehler.headers.get("Set-Cookie")
+
+    def test_seite_ist_ohne_token_gesperrt(self):
+        code, roh, _ = self._ruf("/")
+        self.assertEqual(code, 401)
+        self.assertNotIn(self.token, roh)               # genau das war der Fehler
+        self.assertIn('id="token"', roh)                # stattdessen das Anmeldefeld
+
+    def test_falsches_token_setzt_kein_cookie(self):
+        code, _, kopf = self._ruf("/api/anmelden", "POST", {"token": "falsch"})
+        self.assertEqual(code, 401)
+        self.assertIsNone(kopf)
+
+    def test_anmelden_setzt_httponly_cookie_und_oeffnet_die_seite(self):
+        code, _, kopf = self._ruf("/api/anmelden", "POST", {"token": self.token})
+        self.assertEqual(code, 200)
+        self.assertIn("altair_token=", kopf)
+        self.assertIn("HttpOnly", kopf)
+        self.assertIn("SameSite=Strict", kopf)
+        code, roh, _ = self._ruf("/", kopf={"Cookie": f"altair_token={self.token}"})
+        self.assertEqual(code, 200)
+        self.assertIn(self.token, roh)
+        self.assertNotIn("__TOKEN__", roh)
+
+    def test_cookie_oeffnet_die_seite_aber_nicht_die_api(self):
+        code, _, _ = self._ruf("/api/status", kopf={"Cookie": f"altair_token={self.token}"})
+        self.assertEqual(code, 401)
+        code, _, _ = self._ruf("/api/status", kopf={"X-Altair-Token": self.token})
+        self.assertEqual(code, 200)
+
+    def test_loopback_liefert_weiter_ohne_anmeldung(self):
+        server = web.bauen("127.0.0.1", 0, token="lokal")
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with urllib.request.urlopen(f"http://127.0.0.1:{server.server_port}/", timeout=15) as a:
+            self.assertEqual(a.status, 200)
+            self.assertIn("lokal", a.read().decode("utf-8"))
