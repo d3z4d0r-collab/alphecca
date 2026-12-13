@@ -1,0 +1,92 @@
+name: Release
+
+# Baut das Windows-Exe und das Zip und hängt beides an ein Release.
+# Nötig, weil die Pflege-Instanz auf Linux läuft und ein Windows-Exe nicht selbst bauen kann:
+# `git push origin v0.11.0` genügt, den Rest macht die CI.
+#
+# Vorher: Version in altair/__init__.py und die Notizen in notes-<version>.md müssen stehen.
+# Nachher: Hashes aus der Release-Seite in HANDOVER.md nachziehen.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  bauen:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Tests (ohne Netz, ohne Abhängigkeiten)
+        run: python -m unittest discover -s altair/tests -t . -v
+        env:
+          PYTHONUTF8: "1"
+
+      - name: Paketprüfung (keine Adressen, keine Keys)
+        run: python -m altair.paket --pruefen
+
+      - name: PyInstaller installieren
+        run: python -m pip install --quiet pyinstaller
+
+      - name: Exe bauen
+        run: python -m PyInstaller --onefile --console --name altair --paths . altair/__main__.py
+
+      - name: Zip bauen
+        run: python -m altair.paket
+
+      - name: Version aus dem Paket gegen den Tag prüfen
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $version = python -c "import altair; print(altair.__version__)"
+          $tag = "${{ github.ref_name }}".TrimStart("v")
+          if ($version -ne $tag) {
+            Write-Error "Version im Code ($version) passt nicht zum Tag ($tag) - Release abgebrochen."
+          }
+          Write-Host "Version $version passt zum Tag."
+
+      - name: Prüfsummen und Größen
+        shell: pwsh
+        run: |
+          $dateien = @("dist/altair.exe") + (Get-ChildItem -Filter "altair-*.zip").FullName
+          foreach ($d in $dateien) {
+            if (Test-Path $d) {
+              $h = (Get-FileHash -Algorithm SHA256 $d).Hash.ToLower()
+              $b = (Get-Item $d).Length
+              "{0}  {1} B  sha256 {2}" -f (Split-Path $d -Leaf), $b, $h | Tee-Object -Append sums.txt
+            }
+          }
+          Get-Content sums.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-dateien
+          path: |
+            dist/altair.exe
+            altair-*.zip
+            sums.txt
+
+      - name: Release veröffentlichen (nur bei Tag-Push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $zip = (Get-ChildItem -Filter "altair-*.zip" | Select-Object -First 1).FullName
+          $notizen = "notes-" + $tag.TrimStart("v") + ".md"
+          if (Test-Path $notizen) {
+            gh release create $tag dist/altair.exe $zip --title "altair $($tag.TrimStart('v'))" --notes-file $notizen
+          } else {
+            gh release create $tag dist/altair.exe $zip --title "altair $($tag.TrimStart('v'))" --notes "Stand: siehe HANDOVER.md"
+          }
+          if ($LASTEXITCODE -ne 0) { Write-Error "gh release create fehlgeschlagen" }
+          gh release view $tag --json tagName,assets --jq '.tagName, (.assets[] | "\(.name)  \(.size) B")'
