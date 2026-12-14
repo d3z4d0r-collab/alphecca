@@ -1,4 +1,4 @@
-# Übergabe: Stand 0.10.3 (2026-12-13)
+# Übergabe: Stand 0.11.0 (2026-12-14)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -14,16 +14,28 @@ Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Instanz dieses Nu
 (Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo auf GitHub.
 Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
 
+**Nachtrag 14.12.2026 — der Cron der Cloud-Instanz hat nicht gearbeitet.** Nach der Übergabe am
+13.12. lag 25 Stunden lang keine Spur: kein Commit, kein Kommentar, kein Release, und im
+Nutzungsprotokoll der Organisation **null Anfragen / null Tokens** im Fenster 13.12. 18:00 bis
+14.12. 18:00 (Europe/Berlin). Die geplante Aufgabe (Release 0.11.0) war damit offen. Release 0.11.0
+ist deshalb von der **lokalen** Arbeitskopie aus gemacht worden (`git push origin v0.11.0`, CI hat
+gebaut und veröffentlicht). Der lokale 30-Minuten-Cron bleibt trotzdem pausiert — erst prüfen, ob
+der Cloud-Cron überhaupt angelegt ist, bevor zwei Pfleger gleichzeitig committen.
+
 ## Ist-Stand
 
 | | |
 |---|---|
-| Version | **0.10.3** (einzige Release, `Latest`) |
-| Commit / Tag | `a1d671f` / `v0.10.3` |
-| Exe | `altair.exe`, 9.811.291 B, `sha256 65c340d65e299c1ffddb87a3856ac2c5731180ba9d5e75816bc1eb7e10aeee59` |
-| Zip | `altair-0.10.3.zip`, 141.260 B, `sha256 726da0ffee6cd841d815441f9cd08076f777e8b59ae38856137e48e8c961a541` |
-| Tests | **174**, grün auf Python 3.11 und 3.13 (Windows) sowie auf Linux |
+| Version | **0.11.0** (`Latest`, 14.12.2026) — 0.10.3 bleibt als Vorversion stehen |
+| Commit / Tag | `b8b67a8` / `v0.11.0` (0.10.3 war `a1d671f` / `v0.10.3`) |
+| Exe | `altair.exe`, 10.757.773 B, `sha256 f9cd9317e1732b7bbe0dfd5bb46d62e21cdfcf71c1343d60b5c0d77f89e0aa53` |
+| Zip | `altair-0.11.0.zip`, 140.084 B, `sha256 eda670def9894fa014cc4627528432cc4e0cbe18f7b2ead9f7b672332659c010` |
+| Tests | **181**, grün auf Python 3.13 (CI, Windows) und 3.14 (lokal, Windows) |
 | PyPI | `altair-agent` — Veröffentlichung nicht gemacht, nur Name reserviert geprüft |
+
+Die Werte der Zeilen Exe/Zip sind am 14.12.2026 aus dem veröffentlichten Release **heruntergeladen
+und lokal mit `sha256sum` nachgerechnet**, und `altair.exe version` aus dem Asset meldet
+`altair 0.11.0 | Python 3.13.17 | Windows 11` (Exit 0).
 
 ## Was in dieser Runde dazukam (0.9.1 → 0.10.3)
 
@@ -55,7 +67,7 @@ Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
   Embedding-Server — Erkennung, Bereiche (global/Chat), Hybrid-Abruf, Deckel 600, Nachrüsten,
   Löschen (Notiz **und** Vektor), neuer Prozess findet alles wieder.
 
-## Unveröffentlicht auf `master` (nach 0.10.3)
+## Was 0.11.0 enthält (veröffentlicht 14.12.2026)
 
 - **`altair telegram`** — die Bridge war bisher nur über `python -m altair.telegram` mit
   `ALTAIR_TG_TOKEN` erreichbar, also am versprochenen CLI-Einstieg vorbei. Jetzt:
@@ -74,7 +86,7 @@ Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
   ohne Header → HTTP 200 **mit** Token im HTML; mit Fix → HTTP 401, kein Token, Anmeldefeld,
   `POST /api/anmelden` setzt `HttpOnly`+`SameSite=Strict`, die API bleibt header-gebunden
   (Cookie allein → 401). Loopback unverändert. **181 Tests grün**, Paketprüfung sauber.
-- Nächster Release: 0.11.0, inklusive Exe + Zip.
+- Release-Notizen für diese Fassung: `notes-0.11.0.md` (die CI nimmt genau `notes-<tag ohne v>.md`).
 
 ## Release läuft jetzt über die CI (seit 13.12.2026)
 
@@ -92,6 +104,12 @@ Zweimal per Hand ausgelöst und grün (Runs `49140649850`, `49141018649`), Rauch
 (10,76 MB gegen 9,81 MB) — andere PyInstaller-/Python-Patchversion. Die Größen und Hashes in
 `HANDOVER.md` gehören deshalb **pro Release** aus der Release-Seite übernommen, nie aus einem
 früheren Lauf kopiert.
+
+**Erster echter Lauf über Tag-Push: `v0.11.0`, 14.12.2026** — `git push origin v0.11.0` genügte.
+Runs `49356396314` (Release) und `49356396389` (Tests), beide grün. Ergebnis: `altair.exe` mit
+`altair 0.11.0 | Python 3.13.17 | Windows 11` als Rauchtest-Ausgabe, Release `altair 0.11.0` mit
+beiden Dateien und den Notizen aus `notes-0.11.0.md`. Die Version-im-Code-gegen-Tag-Prüfung hat
+gegriffen (Code `0.11.0` == Tag `v0.11.0`).
 
 ## Offen (ehrlich, mit Grund)
 
