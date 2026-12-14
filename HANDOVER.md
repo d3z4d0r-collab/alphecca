@@ -36,10 +36,11 @@ Was wirklich kaputt war:
   Issue“; „Release 0.11.0“ stand nur in dieser Übergabe. Release 0.11.0 ist deshalb von der lokalen
   Arbeitskopie aus gemacht worden (siehe Ist-Stand).
 
-Nächster Schritt, damit „Cloud pflegt“ auch stimmt: einen **fein granulierten PAT** (nur dieses Repo,
-Contents + Issues + Pull requests: write) in die Umgebung der Instanz legen und die Routine um die
-Release-Pflicht (`notes-<version>.md`, Tag-Push, Hashes in diese Datei) ergänzen. Solange beides
-fehlt, ist die Instanz ein Prüfer, kein Pfleger.
+Beides ist seit dem Abend des 14.12.2026 abgehakt: der **fein granulierte PAT** liegt in der
+Umgebung der Instanz (`ALTAIR_GH_PAT` und `~/.git-credentials`; Trockenlauf-Push grün, Wert wurde
+nie ausgegeben, nur die Länge geprüft) und die Release-Pflicht steht in `PFLEGE.md`. Issue #3 ist
+daraufhin geschlossen worden (Begründung im Issue-Thread). Die Instanz ist damit Pfleger, nicht
+mehr nur Prüfer; der lokale Cron bleibt pausiert.
 
 ## Ist-Stand
 
