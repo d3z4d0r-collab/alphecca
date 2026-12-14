@@ -1,11 +1,43 @@
 # Wer pflegt das hier
 
-> **Zuständig: die Hermes-Cloud-Instanz „altair Repo-Pflege"** (30-Minuten-Cron auf Issues und PRs).
-> Der frühere lokale Pflege-Cron auf `H:/Agent/apps/altair-repo` ist abgeschaltet; lokale Profile
-> pflegen dieses Repo nicht mehr. Arbeitsregeln für jeden Agenten: `AGENTS.md`.
+> **Zuständig: die Hermes-Cloud-Instanz „altair Repo-Pflege"** (30-Minuten-Cron auf Issues, PRs **und
+> Releases**). Der frühere lokale Pflege-Cron auf `H:/Agent/apps/altair-repo` ist abgeschaltet; lokale
+> Profile pflegen dieses Repo nicht mehr. Arbeitsregeln für jeden Agenten: `AGENTS.md`.
 >
 > **Aktueller Stand und Übergabe:** `HANDOVER.md`. Dort stehen Version, Commit, Hashes, was belegt
 > ist, was offen ist und welche Regeln beim Pflegen gelten. Nach jedem Release aktualisieren.
+
+## Zugang zu GitHub (Stand 14.12.2026, gilt für den Agenten auf der Instanz)
+
+- Für `git push` liegt ein **fein granulierter PAT** (nur dieses Repo, Contents + Issues + Pull
+  requests: write, 90 Tage) in `~/.git-credentials`; `git config --global credential.helper store`
+  ist gesetzt. Ein Trockenlauf (`git push --dry-run origin HEAD:refs/heads/probe`) muss „accepted"
+  melden, ohne einen Branch anzulegen.
+- Für API-Aufrufe (Issue-Kommentare, PRs, Reviews) steht derselbe Wert in der Umgebungsvariablen
+  **`ALTAIR_GH_PAT`**: `curl -H "Authorization: Bearer $ALTAIR_GH_PAT" …`.
+- **`GITHUB_TOKEN` und `GH_TOKEN` nützen nichts** — Hermes entfernt beide absichtlich aus dem
+  Umfeld, in dem Kommandos laufen. Wer dort `GITHUB_TOKEN` liest, bekommt immer leer und hält den
+  Zugang für kaputt. `gh` ist auf der Instanz **nicht installiert**.
+- **Den Wert niemals ausgeben** — nicht in Auszügen, nicht in Fehlermeldungen, nicht in Berichten,
+  nicht ins Repo. Prüfen heißt Länge zählen (`printenv ALTAIR_GH_PAT | wc -c`), nicht Wert zeigen.
+
+## Release-Pflicht
+
+Ein Release ist ein Arbeitsschritt, keine Nebenbemerkung:
+
+1. **Auslöser:** entweder eine bestätigte Änderung, die auf `master` liegt, oder eine ausdrückliche
+   Bitte. Kein Release „auf Vorrat".
+2. **Vorbereiten:** Version in `altair/__init__.py` erhöhen, `notes-<version>.md` anlegen (die CI
+   nimmt genau diesen Namen, sonst fällt sie auf einen Ersatztext zurück), `HANDOVER.md`-Abschnitte
+   für die neue Fassung vorbereiten.
+3. **Bauen lassen:** `git push origin v<version>` — die CI auf `windows-latest` baut Exe und Zip,
+   prüft „Version im Code == Tag", macht den Rauchtest (`altair.exe version`) und veröffentlicht.
+   Die Instanz kann selbst kein Windows-Exe bauen; sie stößt nur an und liest das Ergebnis.
+4. **Belegen:** Lauf-Status der CI prüfen, beide Assets herunterladen, `sha256sum` und
+   `altair.exe version` gegen die veröffentlichten Dateien prüfen, erst dann die echten Größen und
+   Hashes in `HANDOVER.md` nachziehen (nie aus einem früheren Lauf kopieren).
+5. **Testzahl** immer aus dem Lauf selbst übernehmen (`Ran N tests … OK`), nie aus einer Datei
+   abschreiben — die Zahl in alten Notizen ist irgendwann falsch.
 
 Dieses Repository wird von einem **Agenten** gepflegt (Hermes), nicht von einem Team. Das ist
 keine Ausrede, sondern eine Zusage mit Ablauf:
