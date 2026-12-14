@@ -14,13 +14,32 @@ Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Instanz dieses Nu
 (Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo auf GitHub.
 Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
 
-**Nachtrag 14.12.2026 — der Cron der Cloud-Instanz hat nicht gearbeitet.** Nach der Übergabe am
-13.12. lag 25 Stunden lang keine Spur: kein Commit, kein Kommentar, kein Release, und im
-Nutzungsprotokoll der Organisation **null Anfragen / null Tokens** im Fenster 13.12. 18:00 bis
-14.12. 18:00 (Europe/Berlin). Die geplante Aufgabe (Release 0.11.0) war damit offen. Release 0.11.0
-ist deshalb von der **lokalen** Arbeitskopie aus gemacht worden (`git push origin v0.11.0`, CI hat
-gebaut und veröffentlicht). Der lokale 30-Minuten-Cron bleibt trotzdem pausiert — erst prüfen, ob
-der Cloud-Cron überhaupt angelegt ist, bevor zwei Pfleger gleichzeitig committen.
+**Nachtrag 14.12.2026 (korrigiert) — der Cron läuft, er darf nur nichts schreiben.** Der erste Befund
+an diesem Abend war falsch, und zwar an einer Stelle, die man leicht für einen Beweis hält: das
+Nutzungsprotokoll der Organisation zeigte über 24 Stunden **0 Anfragen** — die Läufe der Instanz
+erscheinen dort aber gar nicht. Der echte Zeuge ist die Lauf-Historie der Instanz: Routine
+`altair-repo-pflege`, Takt 30 Minuten, Status **ON**, heute **Läufe 1–49 von 08:52 bis 17:43 UTC,
+alle `SUCCEEDED`**, jeder Bericht in die Inbox der Instanz („nichts zu tun, Stand verifiziert,
+`git pull` → `45d34c0`").
+
+Was wirklich kaputt war:
+
+- **Der Lauf um 18:15 UTC hing ohne Ergebnis.** Zu dem Zeitpunkt stand das Gateway in
+  `gateway_state: draining` bei `gateway_running: true`, `active_agents: 3`, `gateway_drainable:
+  false` — `agents(action='status')` meldete trotzdem `HEALTHY`. Behoben durch `agent(restart)`
+  um 18:22 UTC; danach `gateway_state: running`, `active_agents: 0`, Lauf 49 wieder grün.
+- **Die Instanz hat keinen Schreib-Token.** In ihrer Umgebung ist `GITHUB_REPO` gesetzt,
+  `GITHUB_TOKEN` nicht — in jedem Bericht steht „GitHub REST (anonym)“. Folge: sie kann lesen
+  (Issues, PRs, Releases), aber **nicht pushen, nicht kommentieren, keinen PR öffnen**. Genau
+  deshalb ist Issue #3 trotz 49 Läufen ohne Antwort geblieben.
+- **Die Routine hat keinen Release-Auftrag.** Ihr Ablauf ist „maximal ein Fix pro bestätigtem
+  Issue“; „Release 0.11.0“ stand nur in dieser Übergabe. Release 0.11.0 ist deshalb von der lokalen
+  Arbeitskopie aus gemacht worden (siehe Ist-Stand).
+
+Nächster Schritt, damit „Cloud pflegt“ auch stimmt: einen **fein granulierten PAT** (nur dieses Repo,
+Contents + Issues + Pull requests: write) in die Umgebung der Instanz legen und die Routine um die
+Release-Pflicht (`notes-<version>.md`, Tag-Push, Hashes in diese Datei) ergänzen. Solange beides
+fehlt, ist die Instanz ein Prüfer, kein Pfleger.
 
 ## Ist-Stand
 
