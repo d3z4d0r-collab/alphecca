@@ -155,6 +155,11 @@ gegriffen (Code `0.11.0` == Tag `v0.11.0`).
 - **Assets nach dem Upload herunterladen und `sha256sum` gegen den lokalen Build prüfen.**
 - **Nichts Privates ins Paket:** keine LAN-IP, keine absoluten Benutzerpfade, keine Keys,
   keine Datenbank. `python -m altair.paket` prüft das und bricht bei Fund ab.
+- **Kein gebautes Exe/Zip im Repo** (Issue #5). Beides hängt nur am Release; die CI baut es aus
+  dem Tag. Ein eingechecktes Exe bleibt für immer auf seiner Bau-Fassung stehen — `altair.exe`
+  lag als 0.10.3 im Repo, während der Code 0.11.0 war (`sha256 65c340d6…` = Release-Asset
+  `v0.10.3`, gemessen 15.12.2026). Seit `a1d671f` wird es nicht mehr nachgezogen, weil die CI
+  nichts committet. `.gitignore` deckt `*.exe` und `altair-*.zip` ab.
 - **Kein Modell mitliefern.** Nutzer bringen ihr Backend mit; das Embedding-Modell lädt erst auf
   Wunsch. Marktversprechen: klein, prüfbar, kein Fremdkonto.
 - **Zahlen im Marketing nicht hartkodieren**, wenn sie vom Build abhängen (Zip-Größe ändert sich
