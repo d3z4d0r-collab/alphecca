@@ -52,7 +52,7 @@ mehr nur Prüfer; der lokale Cron bleibt pausiert.
 | Zip | `altair-0.11.0.zip`, 140.084 B, `sha256 eda670def9894fa014cc4627528432cc4e0cbe18f7b2ead9f7b672332659c010` |
 | Tests | **181**, grün auf Python 3.13 (CI, Windows) und 3.14 (lokal, Windows) |
 | PyPI | `altair-agent` — Veröffentlichung nicht gemacht, nur Name reserviert geprüft |
-| `master` nach dem Release | `afd404d` — PR #4 (Übergabe-Dokument) und PR #6 (#5: `altair.exe` aus dem Repo entfernt) sind gemergt, aber **nicht released**; `v0.11.0` bleibt der letzte Tag (`b8b67a8`) |
+| `master` nach dem Release | seit `v0.11.0` **nur Doku und Hygiene**: PR #4/#7 (Übergabe-Dokument), `PFLEGE.md` (Zugang + Release-Pflicht), PR #6 (#5: `altair.exe` aus dem Repo entfernt). Kein Produktcode → **kein Release**; letzter Tag bleibt `v0.11.0` (`b8b67a8`). **Kein HEAD-Hash in dieser Zeile**: er ist mit dem nächsten Commit wieder falsch (PR #7 hat genau das einmal geschrieben, und es war beim Merge schon überholt). Maßstab ist `git diff --stat v0.11.0..HEAD` — Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht |
 
 Die Werte der Zeilen Exe/Zip sind am 14.12.2026 aus dem veröffentlichten Release **heruntergeladen
 und lokal mit `sha256sum` nachgerechnet**, und `altair.exe version` aus dem Asset meldet
