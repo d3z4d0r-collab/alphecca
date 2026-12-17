@@ -15,6 +15,13 @@ Kein `pip`, kein Docker, kein Node, keine Datenbank zum Aufsetzen.
 llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/completions
 ```
 
+## So sieht es aus
+
+![altair Dashboard](docs/dashboard.png)
+
+*Echter Lauf gegen ein lokales Gemma-4-26B: Fakt per Werkzeug gespeichert, Uhrzeit per Werkzeug
+geholt, jeder Turn mit Quittung. Links, was altair beim Backend selbst abgefragt hat.*
+
 Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
 
 - **Gedächtnis mit Vektoren — gerechnet auf deiner Maschine.** Fakten werden beim Reden erkannt
