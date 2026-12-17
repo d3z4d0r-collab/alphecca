@@ -156,6 +156,25 @@ SEITE = """<!doctype html>
   #e-speichern{margin-top:9px;width:100%;background:none;border:1px solid var(--rand);
     color:var(--text);border-radius:6px;padding:6px;font:inherit;font-size:11.5px;cursor:pointer}
   #e-speichern:hover{border-color:var(--leise)}
+  /* Politur: neutraler Punkt, Rezept-Klappen, Startkarte, weichere Blasen */
+  aside h1::before{content:"\25C6";color:var(--akzent);margin-right:7px;font-size:12px;vertical-align:1px}
+  .sprache-zeile .punkt{background:var(--leise);opacity:.45}
+  .sprache-zeile .punkt.an{background:var(--akzent);opacity:1}
+  details.hinweis-kasten{margin-top:8px;font-size:11px;color:var(--leise)}
+  details.hinweis-kasten summary{cursor:pointer;user-select:none}
+  details.hinweis-kasten summary:hover{color:var(--text)}
+  details.hinweis-kasten pre.hinweis{margin-top:6px}
+  .start{margin:auto;max-width:600px;text-align:center;padding:24px 16px}
+  .start .start-titel{font-size:22px;font-weight:700;letter-spacing:.2px;margin-bottom:8px}
+  .start .leer{font-size:13.5px;line-height:1.6}
+  .vorschlaege{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:20px}
+  .vorschlag{background:var(--panel);color:var(--text);border:1px solid var(--rand);
+             border-radius:999px;padding:7px 15px;font:inherit;font-size:12.5px;cursor:pointer}
+  .vorschlag:hover{border-color:var(--akzent);color:var(--akzent)}
+  .msg.nutzer{background:linear-gradient(135deg,#1f6feb,#2f81f7)}
+  .msg.bot{box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 6px 18px rgba(0,0,0,.18)}
+  .quittung{display:inline-block;background:#0b1017;border:1px solid var(--rand);border-radius:6px;
+            padding:2px 7px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -171,7 +190,6 @@ SEITE = """<!doctype html>
     <h2>Dateien <button id="datei-knopf" title="Textdatei hinzufügen">+</button></h2>
     <input type="file" id="datei-feld" style="display:none" accept=".txt,.md,.csv,.json,.log,.py,.sh,.yaml,.yml,.html,.xml,.ini,.cfg,.rst,.tex">
     <div id="dateien"><div class="leer">keine Datei</div></div>
-    <pre class="hinweis" id="datei-rezept" style="display:none"></pre>
   </div>
 
   <div class="karte">
@@ -179,7 +197,7 @@ SEITE = """<!doctype html>
     <div class="sprache-zeile"><span class="punkt" id="whisper-punkt"></span>Whisper (Eingabe)</div>
     <div class="sprache-zeile"><span class="punkt" id="tts-punkt"></span>TTS (Ausgabe)</div>
     <div class="wert" id="sprache-text">—</div>
-    <pre class="hinweis" id="sprache-hinweis" style="display:none"></pre>
+    <details class="hinweis-kasten" id="sprache-hinweis" style="display:none"><summary>Rezept für backends.json</summary><pre class="hinweis" id="sprache-rezept"></pre></details>
   </div>
 
   <div class="karte">
@@ -225,7 +243,17 @@ SEITE = """<!doctype html>
 </aside>
 
 <main>
-  <div id="verlauf"><div class="leer">Neu hier. Schreib etwas — oder sag „ich heiße …", dann merkt es sich das.</div></div>
+  <div id="verlauf">
+    <div class="start" id="start">
+      <div class="start-titel">Bereit. Was steht an?</div>
+      <div class="leer">Frag etwas — oder sag „ich heiße …", dann merkt es sich das dauerhaft.</div>
+      <div class="vorschlaege">
+        <button type="button" class="vorschlag">Was kannst du?</button>
+        <button type="button" class="vorschlag">Wie spät ist es?</button>
+        <button type="button" class="vorschlag">Merke dir: ich trinke morgens gern Kaffee</button>
+      </div>
+    </div>
+  </div>
   <form id="form">
     <button type="button" class="mikro" id="mikro" title="Aufnehmen und mit Whisper umwandeln">🎤</button>
     <textarea id="eingabe" placeholder="Nachricht … (Enter sendet, Shift+Enter neue Zeile)"></textarea>
@@ -246,6 +274,9 @@ const EINGABE = document.getElementById("eingabe");
 const SENDEN = document.getElementById("senden");
 const MIKRO = document.getElementById("mikro");
 let CHAT = "web-" + Math.random().toString(36).slice(2, 8);
+document.querySelectorAll(".vorschlag").forEach(k => {
+  k.onclick = () => { EINGABE.value = k.textContent; EINGABE.focus(); };
+});
 let SPRACHE = {};
 
 async function api(pfad, optionen) {
@@ -396,7 +427,8 @@ function spracheZeichnen(s) {
     kasten.style.display = "none";
   } else {
     kasten.style.display = "block";
-    kasten.textContent = "Eintrag in backends.json (neben \\"backends\\"):\\n" + s.beispiel;
+    document.getElementById("sprache-rezept").textContent =
+      "Eintrag in backends.json (neben \\"backends\\"):\\n" + s.beispiel;
   }
 }
 
@@ -404,6 +436,7 @@ async function senden() {
   const text = EINGABE.value.trim();
   if (!text) { return; }
   EINGABE.value = "";
+  const start = VERLAUF.querySelector("#start"); if (start) { start.remove(); }
   const leer = VERLAUF.querySelector(".leer"); if (leer) { leer.remove(); }
   blase("nutzer", text);
   SENDEN.disabled = true;
