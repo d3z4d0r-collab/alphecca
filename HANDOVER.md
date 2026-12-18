@@ -57,9 +57,9 @@ Was wirklich kaputt war:
 | Commit / Tag | `9f35143` / `v1.0.0` (0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
 | Exe | `alphecca.exe`, 10.768.763 B, `sha256 f227d236bf39b96dceddeed749bf6b2597636df4dbac622516f1d232be7a6c92` |
 | Zip | `alphecca-1.0.0.zip`, 150.748 B, `sha256 4c2658efe5431e9b43236890f5463c04fd352a79fb3bcb1a83da01a80363cc2e` |
-| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 115.339s`, windows-latest, Python 3.13.17) |
+| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 115.339s`, windows-latest, Python 3.13.17); auf `master` danach **199** grün (18.12.2026, Linux, `Ran 199 tests in 55.222s`, inkl. `test_umzug.py`) |
 | PyPI | **`alphecca` 1.0.0 veröffentlicht** (18.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.0.0` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v1.0.0..HEAD`: Änderungen an `alphecca/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| `master` nach dem Release | seit `v1.0.0` **kein Produktcode, aber ein Test**: `alphecca/tests/test_umzug.py` (5 Prüfungen für den Datenumzug `altair` → `alphecca`), dazu alte `altair-*.zip` aus dem Baum entfernt, `.gitignore` und diese Übergabe. Maßstab bleibt `git diff --stat v1.0.0..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht. Reine **Test**-Ergänzungen ändern zwar das Zip (die Tests liegen mit im Paket, 50 Dateien), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
