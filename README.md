@@ -17,7 +17,7 @@ llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/com
 
 ## So sieht es aus
 
-![altair Dashboard](docs/dashboard.png)
+![altair Dashboard](https://raw.githubusercontent.com/d3z4d0r-collab/altair/master/docs/dashboard.png)
 
 *Echter Lauf gegen ein lokales Gemma-4-26B: Fakt per Werkzeug gespeichert, Uhrzeit per Werkzeug
 geholt, jeder Turn mit Quittung. Links, was altair beim Backend selbst abgefragt hat.*
