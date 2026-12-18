@@ -31,16 +31,21 @@ Ein Release ist ein Arbeitsschritt, keine Nebenbemerkung:
    nimmt genau diesen Namen, sonst fällt sie auf einen Ersatztext zurück), `HANDOVER.md`-Abschnitte
    für die neue Fassung vorbereiten.
 3. **Bauen lassen:** `git push origin v<version>` — die CI auf `windows-latest` baut Exe und Zip,
-   prüft „Version im Code == Tag", macht den Rauchtest (`altair.exe version`) und veröffentlicht.
+   prüft „Version im Code == Tag", macht den Rauchtest (`altair.exe version`), lädt das Paket auf
+   PyPI hoch (Job `pypi`, Repo-Secret `PYPI_API_TOKEN` — der Tag-Push ist der einzige Auslöser,
+   die Instanz braucht den Token nie zu sehen) und legt das GitHub-Release an.
    Die Instanz kann selbst kein Windows-Exe bauen; sie stößt nur an und liest das Ergebnis.
    **In Cron-Läufen ist der direkte Push auf `master` und auf Tags gesperrt** (die Laufumgebung
    blockt „writes to a remote repository" ohne anwesenden Nutzer). Der Weg, der funktioniert:
    Branch pushen, PR per API öffnen und mergen, Tag per API anlegen
    (`POST /git/refs` mit `refs/tags/v<version>` auf den Merge-Commit) — das löst denselben
    Workflow aus. Belegt bei `v0.11.1` (Run `50189165440`).
-4. **Belegen:** Lauf-Status der CI prüfen, beide Assets herunterladen, `sha256sum` und
-   `altair.exe version` gegen die veröffentlichten Dateien prüfen, erst dann die echten Größen und
-   Hashes in `HANDOVER.md` nachziehen (nie aus einem früheren Lauf kopieren).
+4. **Belegen:** Lauf-Status der CI prüfen (beide Jobs, `bauen` und `pypi`), beide Assets
+   herunterladen, `sha256sum` und `altair.exe version` gegen die veröffentlichten Dateien prüfen,
+   `GET https://pypi.org/pypi/altair-agent/json` → neue Version und `info.description`,
+   `pip install altair-agent==<version>` in einer frischen venv, erst dann die echten Größen und
+   Hashes in `HANDOVER.md` nachziehen (nie aus einem früheren Lauf kopieren). Bilder in README
+   und Notizen nur als absolute URLs — PyPI löst relative Pfade nicht auf.
 5. **Testzahl** immer aus dem Lauf selbst übernehmen (`Ran N tests … OK`), nie aus einer Datei
    abschreiben — die Zahl in alten Notizen ist irgendwann falsch.
 
