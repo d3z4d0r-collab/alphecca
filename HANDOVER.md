@@ -218,7 +218,9 @@ Ein Issue mit einem echten Nutzerbericht ist mehr wert als ein neues Feature. Oh
 `altair doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
 Tester hängen bleiben — dort zuerst nachschärfen.
 
-Konkret offen aus dem Vision-Befund (in #10 vermerkt, **kein Issue**): `doctor`/`setup` melden
-`kann_bild` („Vision"), aber weder `chat.py` noch `web.py` schickt ein Bild ans Backend. Das ist
-eine beworbene Fähigkeit ohne Weg — entweder der Weg oder die Zeile muss weg. Vorher einen
-Nutzerbericht oder eine ausdrückliche Bitte abwarten (keine Features ohne Issue).
+Konkret als Nächstes: **#13 „Vision einlösen"** (vom Eigentümer am 18.12.2026 aufgemacht, mit
+Umfang und Testliste). Befund, in der Arbeitskopie gegengeprüft: `backend.py` erkennt `kann_bild`,
+`doctor`/`setup` melden es, aber jede Nachricht geht als `{"role": "user", "content": "<string>"}`
+raus (`chat.py:335–338`, `web.py`, `telegram.py`) — kein Pfad schickt ein Bild ans Backend. Die
+Anzeige verspricht also etwas, das nicht existiert. Umfang laut Issue: neues `altair/vision.py`,
+`@bild:`-Marker, Dashboard-Upload, Telegram-Foto, Tests mit Attrappen-Backend.
