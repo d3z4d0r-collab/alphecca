@@ -1,4 +1,4 @@
-# Übergabe: Stand 0.12.0 (2026-12-18)
+# Übergabe: Stand 0.12.1 (2026-12-18)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -46,22 +46,24 @@ mehr nur Prüfer; der lokale Cron bleibt pausiert.
 
 | | |
 |---|---|
-| Version | **0.12.0** (`Latest`, 18.12.2026) — 0.11.1, 0.11.0 und 0.10.3 bleiben als Vorversionen stehen |
-| Commit / Tag | `2215aa3` / `v0.12.0` (0.11.1 war `bddc0ba` / `v0.11.1`) |
-| Exe | `altair.exe`, 10.767.829 B, `sha256 c1bf6e02e430e55e4629d462b67557ede9f8327db32ca20be48ab7c35b13a30d` |
-| Zip | `altair-0.12.0.zip`, 149.543 B, `sha256 20f41a86dda21e0d8951f36530c46661e100e6e9afa2536211293a76e9c8ed88` |
-| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 150.021s`, windows-latest, Python 3.13.17) |
-| PyPI | **`altair-agent` 0.12.0 veröffentlicht** (18.12.2026) — `pip install altair-agent`; Publish-Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo) |
-| `master` nach dem Release | seit `v0.12.0` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v0.12.0..HEAD`: Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **0.12.1** (`Latest`, 18.12.2026) — 0.12.0, 0.11.1, 0.11.0 und 0.10.3 bleiben als Vorversionen stehen |
+| Commit / Tag | `d6078c6` / `v0.12.1` (0.12.0 war `2215aa3` / `v0.12.0`) |
+| Exe | `altair.exe`, 10.768.873 B, `sha256 594980671ca599b2df87ea565e925a6e0223da17d17cea59bb6055e26f46f32d` |
+| Zip | `altair-0.12.1.zip`, 149.567 B, `sha256 3b09070a649b24be0506da267d4897b9ab9dc17e288e031cf2ac4689d2511231` |
+| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 118.254s`, windows-latest, Python 3.13.17) |
+| PyPI | **`altair-agent` 0.12.1 veröffentlicht** (18.12.2026; 0.12.0 war der erste Upload) — `pip install altair-agent`; Publish-Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo) |
+| `master` nach dem Release | seit `v0.12.1` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v0.12.1..HEAD`: Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
 („Prüfsummen und Größen"). `altair.exe version` meldet
-laut Rauchtest im CI-Lauf `altair 0.12.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
-50 Dateien, `altair/__init__.py` darin sagt `0.12.0`, und die Suite läuft aus dem entpackten Zip
-grün (194 Tests). PyPI: `GET https://pypi.org/pypi/altair-agent/json` → Version 0.12.0; in einer
-frischen venv installiert `pip install altair-agent` nur `altair-agent` + pip (keine
-Abhängigkeiten), `altair version` meldet `altair 0.12.0 | Python 3.14.9 | Windows 11`.
+laut Rauchtest im CI-Lauf `altair 0.12.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
+50 Dateien, `altair/__init__.py` darin sagt `0.12.1`. PyPI: `GET
+https://pypi.org/pypi/altair-agent/0.12.1/json` → Version 0.12.1, `info.description` enthält die
+absolute Screenshot-URL; in einer frischen venv installiert `pip install --no-cache-dir
+altair-agent` nur `altair-agent` + pip (keine Abhängigkeiten), `altair version` meldet
+`altair 0.12.1 | Python 3.14.9 | Windows 11`. Suite aus dem entpackten 0.12.0-Zip: 194 Tests OK
+(0.12.1 aendert nur README/Version, identischer Code).
 
 ## Was 0.12.0 gebracht hat
 
@@ -71,7 +73,10 @@ Abhängigkeiten), `altair version` meldet `altair 0.12.0 | Python 3.14.9 | Windo
    Backend bekommt einen OpenAI-kompatiblen Content-Array (`image_url` data-URL, 6 MB Deckel, Format
    per Magic Bytes). Ohne Bildmodalität: **kein POST**, Antwort nennt den Grund. Im Verlauf steht nur
    `[Bild angehängt: name]`. `backend.py` liest zusätzlich `modalities.vision` aus `/props`.
-2. **PyPI** (#9/#17): Job `pypi` in `release.yml` (build, twine check,
+2. **0.12.1** (#19): README-Screenshot auf absolute `raw.githubusercontent.com`-URL umgestellt —
+   der relative Pfad aus 0.12.0 rendert auf PyPI nicht (kaputtes Bild an der Spitze der
+   Projektseite). Sonst nichts geaendert.
+3. **PyPI** (#9/#17): Job `pypi` in `release.yml` (build, twine check,
    `pypa/gh-action-pypi-publish@release/v1`, `password: ${{ secrets.PYPI_API_TOKEN }}`),
    `pyproject.toml` mit `[project.urls]`, PEP-639-Lizenz (`license = "MIT"`, `setuptools>=77`),
    README-PyPI-Weg, Screenshot-URL absolut (rendert auch auf PyPI).
