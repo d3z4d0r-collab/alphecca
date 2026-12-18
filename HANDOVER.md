@@ -273,12 +273,13 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
 ## Nächster sinnvoller Schritt
 
 Ein Issue mit einem echten Nutzerbericht ist mehr wert als ein neues Feature. Ohne Meldung:
-`altair doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
+`alphecca doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
 Tester hängen bleiben — dort zuerst nachschärfen.
 
-Konkret als Nächstes: **#13 „Vision einlösen"** (vom Eigentümer am 18.12.2026 aufgemacht, mit
-Umfang und Testliste). Befund, in der Arbeitskopie gegengeprüft: `backend.py` erkennt `kann_bild`,
-`doctor`/`setup` melden es, aber jede Nachricht geht als `{"role": "user", "content": "<string>"}`
-raus (`chat.py:335–338`, `web.py`, `telegram.py`) — kein Pfad schickt ein Bild ans Backend. Die
-Anzeige verspricht also etwas, das nicht existiert. Umfang laut Issue: neues `altair/vision.py`,
-`@bild:`-Marker, Dashboard-Upload, Telegram-Foto, Tests mit Attrappen-Backend.
+**#13 „Vision einlösen" ist erledigt** — Issue am 18.12.2026 als `completed` geschlossen, Vision
+ging als Eingabe mit **0.12.0** live (`alphecca/vision.py`, `@bild:`-Marker, Dashboard-Upload,
+Telegram-Foto, 6-MB-Deckel, Bild als Data-URL im Content-Array; ohne Bildmodalität kein POST).
+Ein früherer Stand dieses Abschnitts beschrieb den Zustand **vor** dem Fix („kein Pfad schickt
+ein Bild ans Backend") und las sich wie offene Arbeit — das war veraltet, nicht offen. Was
+tatsächlich offen ist, steht oben unter „Offen" (ComfyUI nur gegen Attrappe, Telegram nie mit
+echtem Bot-Token, kein Test für Startkarte/`<details>`).
