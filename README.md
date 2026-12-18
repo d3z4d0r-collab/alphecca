@@ -90,16 +90,20 @@ altair.exe doctor         # Backend, Fenster, Gedächtnis prüfen
 altair.exe memory list    # was es sich gemerkt hat
 ```
 
-**2. Mit Python 3.11+ (Linux, macOS, Windows): direkt aus dem Repo**
+**2. Mit Python 3.11+ (Linux, macOS, Windows): aus PyPI**
 
 ```bash
-pip install git+https://github.com/d3z4d0r-collab/altair
+pip install altair-agent
 altair setup              # zwei Fragen: lokal oder Cloud, Pfad oder API-Key
 altair                    # chatten
 ```
 
 Es gibt keine Abhängigkeiten außer der Standardbibliothek — `pip` lädt genau dieses eine Paket.
-Ohne Installation im System: `pipx run --spec git+https://github.com/d3z4d0r-collab/altair altair setup`.
+Ohne Installation im System: `pipx run altair-agent altair setup`.
+Aus dem Repo (neuester Stand, auch zwischen zwei Releases):
+`pip install git+https://github.com/d3z4d0r-collab/altair`.
+
+PyPI-Seite: <https://pypi.org/project/altair-agent/>
 
 **3. Zip (nichts wird installiert, alles im Ordner)**
 
