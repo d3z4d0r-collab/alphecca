@@ -119,6 +119,17 @@ class TelegramTest(unittest.TestCase):
         self.assertIsNone(telegram.text_aus_update(UPDATES[3]))   # Bot
         self.assertIsNone(telegram.text_aus_update({"update_id": 99}))
 
+    def test_foto_wird_erkannt(self):
+        from altair import telegram
+        foto_update = {"update_id": 50, "message": {
+            "chat": {"id": 7, "type": "private"},
+            "from": {"id": 7, "is_bot": False},
+            "caption": "Was ist das?",
+            "photo": [{"file_id": "klein", "width": 90, "height": 60},
+                      {"file_id": "gross", "width": 1280, "height": 853}]}}
+        self.assertEqual(telegram.foto_aus_update(foto_update), ("7", "Was ist das?", "gross"))
+        self.assertIsNone(telegram.foto_aus_update(UPDATES[0]))      # Text ohne Foto
+
     def test_befehle(self):
         from altair import telegram
         from altair.chat import Chat
