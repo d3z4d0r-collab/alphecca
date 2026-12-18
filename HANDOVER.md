@@ -1,4 +1,4 @@
-# Übergabe: Stand 0.11.1 (2026-12-18)
+# Übergabe: Stand 0.12.0 (2026-12-18)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -46,19 +46,35 @@ mehr nur Prüfer; der lokale Cron bleibt pausiert.
 
 | | |
 |---|---|
-| Version | **0.11.1** (`Latest`, 18.12.2026) — 0.11.0 und 0.10.3 bleiben als Vorversionen stehen |
-| Commit / Tag | `bddc0ba` / `v0.11.1` (0.11.0 war `b8b67a8` / `v0.11.0`) |
-| Exe | `altair.exe`, 10.759.564 B, `sha256 26c2734edcf1554521122bdbf7441a49dc587aaf341dabf29f07cf44e5b3993c` |
-| Zip | `altair-0.11.1.zip`, 140.894 B, `sha256 7f749d7eb667274fe391fbd3fc87a70596dbf3f002b4326ec05339d24e56ede7` |
-| Tests | **181**, grün im Release-Lauf (`Ran 181 tests in 110.009s`, windows-latest, Python 3.13.17) |
-| PyPI | `altair-agent` — Veröffentlichung nicht gemacht, nur Name reserviert geprüft |
-| `master` nach dem Release | seit `v0.11.1` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v0.11.1..HEAD`: Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **0.12.0** (`Latest`, 18.12.2026) — 0.11.1, 0.11.0 und 0.10.3 bleiben als Vorversionen stehen |
+| Commit / Tag | `2215aa3` / `v0.12.0` (0.11.1 war `bddc0ba` / `v0.11.1`) |
+| Exe | `altair.exe`, 10.767.829 B, `sha256 c1bf6e02e430e55e4629d462b67557ede9f8327db32ca20be48ab7c35b13a30d` |
+| Zip | `altair-0.12.0.zip`, 149.543 B, `sha256 20f41a86dda21e0d8951f36530c46661e100e6e9afa2536211293a76e9c8ed88` |
+| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 150.021s`, windows-latest, Python 3.13.17) |
+| PyPI | **`altair-agent` 0.12.0 veröffentlicht** (18.12.2026) — `pip install altair-agent`; Publish-Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo) |
+| `master` nach dem Release | seit `v0.12.0` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v0.12.0..HEAD`: Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
-(„Prüfsummen und Größen") und mit dem `digest` der Release-API überein. `altair.exe version` meldet
-laut Rauchtest im CI-Lauf `altair 0.11.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
-48 Dateien, `altair/__init__.py` darin sagt `0.11.1`.
+(„Prüfsummen und Größen"). `altair.exe version` meldet
+laut Rauchtest im CI-Lauf `altair 0.12.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
+50 Dateien, `altair/__init__.py` darin sagt `0.12.0`, und die Suite läuft aus dem entpackten Zip
+grün (194 Tests). PyPI: `GET https://pypi.org/pypi/altair-agent/json` → Version 0.12.0; in einer
+frischen venv installiert `pip install altair-agent` nur `altair-agent` + pip (keine
+Abhängigkeiten), `altair version` meldet `altair 0.12.0 | Python 3.14.9 | Windows 11`.
+
+## Was 0.12.0 gebracht hat
+
+1. **Vision als Eingabe** (#13/#16): `altair/vision.py` + `Chat.antworten(..., bild=pfad)`. Wege: CLI
+   `@bild:pfad`; Dashboard-Knopf 🖼 (Dateiwahl → Vorschau-Chip → Senden, Miniatur in der Blase,
+   Upload landet in `bilder/`); Telegram-Foto (`getFile`, größte Größe, Bildunterschrift als Text).
+   Backend bekommt einen OpenAI-kompatiblen Content-Array (`image_url` data-URL, 6 MB Deckel, Format
+   per Magic Bytes). Ohne Bildmodalität: **kein POST**, Antwort nennt den Grund. Im Verlauf steht nur
+   `[Bild angehängt: name]`. `backend.py` liest zusätzlich `modalities.vision` aus `/props`.
+2. **PyPI** (#9/#17): Job `pypi` in `release.yml` (build, twine check,
+   `pypa/gh-action-pypi-publish@release/v1`, `password: ${{ secrets.PYPI_API_TOKEN }}`),
+   `pyproject.toml` mit `[project.urls]`, PEP-639-Lizenz (`license = "MIT"`, `setuptools>=77`),
+   README-PyPI-Weg, Screenshot-URL absolut (rendert auch auf PyPI).
 
 ## Was in dieser Runde dazukam (0.9.1 → 0.10.3)
 
@@ -179,7 +195,9 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
   keine ComfyUI; ein echter Render ist nicht belegt. Nicht als „geht" verkaufen.
 - **Telegram-Bridge lief nie mit einem echten Bot-Token.** Ein Token = ein Poller; ein Test läuft in
   einem eigenen Chat, nie im privaten DM des Eigentümers.
-- **PyPI-Veröffentlichung** (`altair-agent`) ist nicht gemacht.
+- **PyPI** (`altair-agent`) ist seit 0.12.0 veröffentlicht — per API-Token (Repo-Secret
+  `PYPI_API_TOKEN`), nicht per Trusted Publishing/OIDC wie in #9 ursprünglich geplant
+  (Entscheidung des Eigentümers,siehe Kommentar in #9).
 - **PyInstaller-Exe meldet gelegentlich `Failed to remove temporary directory`** beim Beenden,
   wenn ein abgekoppelter Server gestartet wurde. Kosmetisch: das Verzeichnis ist Sekunden später
   löschbar, kein Datenverlust. Nicht als Bug verkaufen, aber auch nicht verschweigen.
