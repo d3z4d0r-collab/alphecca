@@ -1,5 +1,9 @@
 # altair
 
+> **Umbenannt → `alphecca`** (`pip install alphecca`): Diese Fassung ist der letzte Release
+> unter dem Namen `altair-agent`. Der Code ist derselbe; ab 1.0.0 heißt das Projekt **alphecca**.
+> *Renamed → `alphecca`: this is the final release under the `altair-agent` name.*
+
 **English** — a context-frugal, extensible LLM agent in ~85 KB that brings no model of its own:
 point it at the backend you already run (llama.cpp, LM Studio, Ollama, vLLM, any
 OpenAI-compatible API) and get a chat CLI, a localhost dashboard, tool calls, a local vector
