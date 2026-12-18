@@ -634,7 +634,7 @@ class DashboardTest(unittest.TestCase):
             def __init__(self, *a, **k):
                 pass
 
-            def antworten(self, chat_id, text):
+            def antworten(self, chat_id, text, bild=None):
                 return chat_mod.Antwort(f"Antwort auf {text}", 1, 120, 4, 0.0, [])
 
         chat_mod.Chat = Attrappe                                # type: ignore[assignment]
@@ -648,6 +648,42 @@ class DashboardTest(unittest.TestCase):
 
         code, roh = self._ruf("/api/chat", "POST", {"chat": "t1", "text": "  "})
         self.assertEqual(code, 400)
+
+    def test_bild_upload_landet_beim_chat(self):
+        import base64
+        from altair import chat as chat_mod
+
+        klasse = chat_mod.Chat
+        gesehen = {}
+
+        class Attrappe:
+            def __init__(self, *a, **k):
+                pass
+
+            def antworten(self, chat_id, text, bild=None):
+                gesehen["bild"] = bild
+                return chat_mod.Antwort("ok", 1, 10, 1, 0.0, [])
+
+        chat_mod.Chat = Attrappe                                # type: ignore[assignment]
+        self.addCleanup(setattr, chat_mod, "Chat", klasse)
+        png = bytes([0x89]) + b"PNG\r\n\x1a\n" + b"0" * 40
+        code, roh = self._ruf("/api/chat", "POST", {
+            "chat": "t3", "text": "Was ist das?",
+            "bild": {"name": "foto.png",
+                     "daten": "data:image/png;base64," + base64.b64encode(png).decode()}})
+        self.assertEqual(code, 200)
+        self.assertTrue(gesehen["bild"])
+        ziel = Path(gesehen["bild"])
+        self.assertTrue(ziel.is_file())
+        self.assertEqual(ziel.parent.name, "bilder")
+        self.assertEqual(ziel.read_bytes(), png)
+
+    def test_bild_ohne_bilddaten_wird_abgelehnt(self):
+        code, roh = self._ruf("/api/chat", "POST", {
+            "chat": "t4", "text": "Was ist das?",
+            "bild": {"name": "x.png", "daten": "kein datenurl"}})
+        self.assertEqual(code, 400)
+        self.assertIn("Bild nicht", json.loads(roh)["fehler"])
 
     def test_unbekannter_pfad_ist_404(self):
         code, _ = self._ruf("/api/gibtsnicht")
@@ -702,7 +738,7 @@ class DashboardTest(unittest.TestCase):
             def __init__(self, *a, **k):
                 pass
 
-            def antworten(self, chat_id, text):
+            def antworten(self, chat_id, text, bild=None):
                 gesehen["prompt"] = text
                 return chat_mod.Antwort("ok", 1, 10, 1, 0.0, [])
 

@@ -57,6 +57,44 @@ def text_aus_update(update: Dict[str, Any]) -> Optional[tuple[str, str]]:
     return (str(chat_id), text.strip()) if chat_id is not None else None
 
 
+def foto_aus_update(update: Dict[str, Any]) -> Optional[tuple[str, str, str]]:
+    """(chat_id, Bildunterschrift, file_id) fuer eine Foto-Nachricht — sonst None.
+
+    Telegram schickt mehrere Groessen; genommen wird die groesste (Breite x Hoehe).
+    """
+    nachricht = update.get("message") or {}
+    fotos = nachricht.get("photo") or []
+    chat = nachricht.get("chat") or {}
+    if not fotos or chat.get("type") == "channel":
+        return None
+    if (nachricht.get("from") or {}).get("is_bot"):
+        return None
+    chat_id = chat.get("id")
+    if chat_id is None:
+        return None
+    groesste = max(fotos, key=lambda f: int(f.get("width") or 0) * int(f.get("height") or 0))
+    file_id = groesste.get("file_id")
+    if not file_id:
+        return None
+    return str(chat_id), str(nachricht.get("caption") or "").strip(), str(file_id)
+
+
+def lade_foto(basis: str, token: str, file_id: str, ordner: Path) -> Path:
+    """Foto ueber getFile herunterladen und in den Bilder-Ordner legen."""
+    angaben = _api(basis, token, "getFile", file_id=file_id)
+    pfad_tg = str((angaben.get("result") or {}).get("file_path") or "").strip()
+    if not pfad_tg:
+        raise RuntimeError("Telegram lieferte keinen file_path")
+    url = f"{basis.rstrip('/')}/file/bot{token}/{pfad_tg}"
+    with urllib.request.urlopen(url, timeout=60) as antwort:          # noqa: S310
+        roh = antwort.read()
+    ordner = Path(ordner)
+    ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ordner / (Path(pfad_tg).name or "foto.jpg")
+    ziel.write_bytes(roh)
+    return ziel
+
+
 def befehl(chat_id: str, text: str, chats: Dict[str, Chat]) -> Optional[str]:
     """Befehle beantworten. None heißt: kein Befehl, das ist ein normaler Turn."""
     teile = text.split(maxsplit=1)
@@ -146,7 +184,27 @@ def main() -> int:
             for update in hole_updates(basis, token, offset):
                 offset = max(offset, int(update.get("update_id", 0)) + 1)
                 paar = text_aus_update(update)
-                if not paar:
+                foto = foto_aus_update(update)
+                if not paar and not foto:
+                    continue
+                if foto:
+                    chat_id, text, file_id = foto
+                    try:
+                        from altair import pfade
+                        pfad = lade_foto(basis, token, file_id,
+                                         pfade.daten_ordner() / "tg-bilder")
+                    except Exception as exc:                    # noqa: BLE001
+                        sende(basis, token, chat_id,
+                              f"Foto nicht geladen: {type(exc).__name__}: {exc}"[:800])
+                        continue
+                    try:
+                        ergebnis = chat_fuer(chat_id, chats).antworten(
+                            chat_id, text or "Was ist auf diesem Bild zu sehen?", bild=str(pfad))
+                        sende(basis, token, chat_id, ergebnis.text)
+                        print(ergebnis.zeile(), flush=True)
+                    except Exception as exc:                    # noqa: BLE001
+                        sende(basis, token, chat_id, f"Fehler: {type(exc).__name__}: {exc}"[:800])
+                        print(f"[TG] Fehler: {type(exc).__name__}: {exc}", flush=True)
                     continue
                 chat_id, text = paar
                 antwort = befehl(chat_id, text, chats)

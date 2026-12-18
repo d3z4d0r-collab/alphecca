@@ -175,6 +175,13 @@ SEITE = """<!doctype html>
   .msg.bot{box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 6px 18px rgba(0,0,0,.18)}
   .quittung{display:inline-block;background:#0b1017;border:1px solid var(--rand);border-radius:6px;
             padding:2px 7px;margin-top:8px}
+  /* Bild-Eingabe: Vorschau-Chip ueber der Eingabe, Miniatur in der Nutzerblase */
+  #bild-chip{display:none;align-items:center;gap:8px;padding:10px 24px 0;font-size:12px;color:var(--leise)}
+  #bild-chip img{height:44px;width:44px;object-fit:cover;border-radius:6px;border:1px solid var(--rand)}
+  #bild-chip button{background:none;border:1px solid var(--rand);border-radius:6px;color:var(--text);
+                    cursor:pointer;padding:1px 7px;font:inherit}
+  #bild-chip button:hover{border-color:var(--fehler);color:var(--fehler)}
+  .msg.nutzer img{display:block;max-width:min(320px,100%);max-height:240px;border-radius:8px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -254,7 +261,10 @@ SEITE = """<!doctype html>
       </div>
     </div>
   </div>
+  <div id="bild-chip"></div>
   <form id="form">
+    <button type="button" class="mikro" id="bild-knopf" title="Bild anhängen — nur mit multimodalem Modell">🖼</button>
+    <input type="file" id="bild-wahl" accept="image/jpeg,image/png,image/webp,image/gif" style="display:none">
     <button type="button" class="mikro" id="mikro" title="Aufnehmen und mit Whisper umwandeln">🎤</button>
     <textarea id="eingabe" placeholder="Nachricht … (Enter sendet, Shift+Enter neue Zeile)"></textarea>
     <button class="senden" id="senden">Senden</button>
@@ -432,18 +442,50 @@ function spracheZeichnen(s) {
   }
 }
 
+let BILD = null;
+const BILDWAHL = document.getElementById("bild-wahl");
+function zeichneBildChip() {
+  const z = document.getElementById("bild-chip");
+  z.innerHTML = "";
+  z.style.display = BILD ? "flex" : "none";
+  if (!BILD) { return; }
+  const vorschau = document.createElement("img");
+  vorschau.src = BILD.daten;
+  const name = document.createElement("span");
+  name.textContent = BILD.name;
+  const weg = document.createElement("button");
+  weg.type = "button"; weg.textContent = "×"; weg.title = "Bild entfernen";
+  weg.onclick = () => { BILD = null; zeichneBildChip(); EINGABE.focus(); };
+  z.append(vorschau, name, weg);
+}
+document.getElementById("bild-knopf").onclick = () => BILDWAHL.click();
+BILDWAHL.onchange = () => {
+  const datei = BILDWAHL.files[0];
+  if (!datei) { return; }
+  const leser = new FileReader();
+  leser.onload = () => { BILD = {name: datei.name, daten: leser.result}; zeichneBildChip(); };
+  leser.readAsDataURL(datei);
+  BILDWAHL.value = "";
+};
+
 async function senden() {
   const text = EINGABE.value.trim();
-  if (!text) { return; }
+  if (!text && !BILD) { return; }
   EINGABE.value = "";
   const start = VERLAUF.querySelector("#start"); if (start) { start.remove(); }
   const leer = VERLAUF.querySelector(".leer"); if (leer) { leer.remove(); }
-  blase("nutzer", text);
+  const bildJetzt = BILD; BILD = null; zeichneBildChip();
+  const meine = blase("nutzer", text || "Bild");
+  if (bildJetzt) {
+    const mini = document.createElement("img");
+    mini.src = bildJetzt.daten; mini.alt = bildJetzt.name;
+    meine.prepend(mini);
+  }
   SENDEN.disabled = true;
   const wartend = blase("bot", "…");
   try {
     const a = await api("/api/chat", {method: "POST",
-                                     body: JSON.stringify({chat: CHAT, text: text})});
+                                     body: JSON.stringify({chat: CHAT, text: text, bild: bildJetzt})});
     wartend.textContent = a.antwort;
     if (a.bild) {
       const bild = document.createElement("img");
@@ -458,6 +500,7 @@ async function senden() {
   } catch (fehler) {
     wartend.textContent = "Fehler: " + fehler.message;
     wartend.style.color = "var(--fehler)";
+    if (bildJetzt) { BILD = bildJetzt; zeichneBildChip(); }
   } finally {
     SENDEN.disabled = false;
     EINGABE.focus();
@@ -764,6 +807,13 @@ def _datenordner() -> Path:
 
 def _datei_ordner() -> Path:
     ordner = _datenordner() / "dateien"
+    ordner.mkdir(parents=True, exist_ok=True)
+    return ordner
+
+
+def _bild_ordner() -> Path:
+    """Bilder liegen getrennt von Textdateien — sonst wuerde _dateien() sie als Text lesen."""
+    ordner = _datenordner() / "bilder"
     ordner.mkdir(parents=True, exist_ok=True)
     return ordner
 
@@ -1691,13 +1741,31 @@ class Handler(BaseHTTPRequestHandler):
     def _chat_laufen(self, daten: Dict[str, Any]) -> None:
         text = (daten.get("text") or "").strip()
         chat_id = (daten.get("chat") or "web").strip() or "web"
+        bild_pfad = None
+        anhang = daten.get("bild")
+        if isinstance(anhang, dict) and anhang.get("daten"):
+            from altair import vision
+            try:
+                bild_pfad = str(vision.speichern(str(anhang.get("name") or "bild"),
+                                                 str(anhang.get("daten") or ""), _bild_ordner()))
+            except ValueError as exc:
+                self._fehler(f"Bild nicht übernommen: {exc}", 400)
+                return
+        if "@bild:" in text:
+            from altair import vision
+            text, marke = vision.marker_heraus(text)
+            if marke and not bild_pfad:
+                kandidat = _bild_ordner() / sauberer_name(marke)
+                bild_pfad = str(kandidat) if kandidat.is_file() else str(marke)
+        if not text and bild_pfad:
+            text = "Was ist auf diesem Bild zu sehen?"
         if not text:
             self._fehler("kein Text")
             return
         try:
             from altair.chat import Chat
             prompt, benutzt = datei_kontext(text)
-            antwort = Chat().antworten(chat_id, prompt)
+            antwort = Chat().antworten(chat_id, prompt, bild=bild_pfad)
             self._json({"antwort": antwort.text, "quittung": antwort.zeile(),
                         "bild": Path(antwort.bild).name if antwort.bild else None,
                         "dateien": benutzt,
