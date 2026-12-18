@@ -1,5 +1,5 @@
 @echo off
-rem altair starten — Windows 11. Kein Python installiert? Dann sagt es das deutlich.
+rem alphecca starten — Windows 11. Kein Python installiert? Dann sagt es das deutlich.
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
@@ -19,10 +19,10 @@ if not defined PY (
 )
 
 if "%~1"=="" (
-  echo [altair] Telegram-Bridge startet. Token muss in ALTAIR_TG_TOKEN stehen.
-  %PY% -m altair.telegram
+  echo [alphecca] Telegram-Bridge startet. Token muss in ALPHECCA_TG_TOKEN stehen.
+  %PY% -m alphecca.telegram
 ) else (
-  %PY% -m altair %*
+  %PY% -m alphecca %*
 )
 if errorlevel 1 pause
 endlocal

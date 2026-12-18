@@ -1,14 +1,13 @@
-# altair
+# alphecca
 
-> **Umbenannt → `alphecca`** (`pip install alphecca`): Diese Fassung ist der letzte Release
-> unter dem Namen `altair-agent`. Der Code ist derselbe; ab 1.0.0 heißt das Projekt **alphecca**.
-> *Renamed → `alphecca`: this is the final release under the `altair-agent` name.*
-
-**English** — a context-frugal, extensible LLM agent in ~85 KB that brings no model of its own:
-point it at the backend you already run (llama.cpp, LM Studio, Ollama, vLLM, any
-OpenAI-compatible API) and get a chat CLI, a localhost dashboard, tool calls, a local vector
-memory, image input and a per-turn token receipt (`[TURN] … in / … out`). Built to keep 12B
-models on 12 GB VRAM usable. *The full docs below are in German.*
+**English** — a context-frugal LLM agent for the backend you already run: ~85 KB, stdlib only,
+no bundled model, no dependencies. Built for 12B models on 12 GB VRAM, where every token of
+context counts: a 35-token memory block per turn, tools and history scaled to the window,
+honest refusals instead of guessed answers — and after every turn a receipt:
+`[TURN] 1 call | 322 in / 6 out | 0.00 ct`. It brings a chat CLI, a localhost dashboard, tool
+calls, a local vector memory (your own embeddings endpoint), image input and a Telegram bridge;
+works with llama.cpp, LM Studio, Ollama, vLLM or any OpenAI-compatible API.
+*Full docs below are in German. Until 0.13.0 this project was called altair.*
 
 **Ein kontext-sparsamer, erweiterbarer Agent in rund 85 KB, der kein Modell mitbringt.**
 
@@ -18,7 +17,7 @@ models on 12 GB VRAM usable. *The full docs below are in German.*
 > `[TURN]`-Zeile aus der Ausgabe.
 
 Du hast ein Modell laufen — llama.cpp, LM Studio, Ollama, vLLM oder eine Cloud-API mit Key.
-altair ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
+alphecca ist der Agent drumherum: zwei Fragen beim Erststart, dann läuft es.
 Kein `pip`, kein Docker, kein Node, keine Datenbank zum Aufsetzen.
 
 ```
@@ -27,10 +26,10 @@ llama.cpp · LM Studio · Ollama · vLLM · OpenRouter · alles mit /v1/chat/com
 
 ## So sieht es aus
 
-![altair Dashboard](https://raw.githubusercontent.com/d3z4d0r-collab/altair/master/docs/dashboard.png)
+![alphecca Dashboard](https://raw.githubusercontent.com/d3z4d0r-collab/alphecca/master/docs/dashboard.png)
 
 *Echter Lauf gegen ein lokales Gemma-4-26B: Fakt per Werkzeug gespeichert, Uhrzeit per Werkzeug
-geholt, jeder Turn mit Quittung. Links, was altair beim Backend selbst abgefragt hat.*
+geholt, jeder Turn mit Quittung. Links, was alphecca beim Backend selbst abgefragt hat.*
 
 Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
 
@@ -49,7 +48,7 @@ Drei Dinge, die es anders macht als „noch ein Agent-Wrapper":
 
 Jeder Turn hat eine Quittung: `[TURN] 1 Aufruf(e) | 322 in / 6 out | 0.00 ct`
 
-Ein eingebautes Dashboard (`altair serve`, ohne Abhängigkeiten), kein Modelllader (dafür
+Ein eingebautes Dashboard (`alphecca serve`, ohne Abhängigkeiten), kein Modelllader (dafür
 Ollama), kein Framework.
 Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standardbibliothek.
 
@@ -57,11 +56,11 @@ Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standa
 
 Ein Agent, der nur mit einem bestimmten Modell funktioniert, ist eine Demo. Der teure Teil ist
 nicht das Modell, sondern das Drumherum: Werkzeugwahl, Gedächtnis, Verlauf, Profil — und die
-Frage, ob das Backend das trägt. altair fragt das Backend, statt es zu raten.
+Frage, ob das Backend das trägt. alphecca fragt das Backend, statt es zu raten.
 
 Zwei Abfragen genügen:
 
-| Abfrage | Antwort | Was altair daraus macht |
+| Abfrage | Antwort | Was alphecca daraus macht |
 |---|---|---|
 | `GET /v1/models` | Modellname, Modalitäten, Server | läuft das Modell, das in der Registry steht? Vision ja/nein |
 | `GET /props` (llama.cpp) | `n_ctx`, Quantisierung, `chat_template_caps` | Budget, Denkblock, Werkzeug-Unterstützung |
@@ -88,32 +87,32 @@ der Nutzer will — dort verkleinert sich der Agent selbst:
 
 ## Installieren — drei Wege
 
-**1. Windows ohne Python: `altair.exe`** (aus dem neuesten Release, ~9 MB)
+**1. Windows ohne Python: `alphecca.exe`** (aus dem neuesten Release, ~9 MB)
 
 Doppelklick, Python ist eingebacken. Beim ersten Start zwei Fragen (lokal oder Cloud, Pfad oder
 API-Key), danach läuft es. Windows zeigt bei nicht signierten Dateien „Windows hat den Start
 verhindert" → *Weitere Informationen* → *Trotzdem ausführen*. Wem das zu unheimlich ist: Weg 3.
 
 ```
-altair.exe                # Chat
-altair.exe doctor         # Backend, Fenster, Gedächtnis prüfen
-altair.exe memory list    # was es sich gemerkt hat
+alphecca.exe                # Chat
+alphecca.exe doctor         # Backend, Fenster, Gedächtnis prüfen
+alphecca.exe memory list    # was es sich gemerkt hat
 ```
 
 **2. Mit Python 3.11+ (Linux, macOS, Windows): aus PyPI**
 
 ```bash
-pip install altair-agent
-altair setup              # zwei Fragen: lokal oder Cloud, Pfad oder API-Key
-altair                    # chatten
+pip install alphecca
+alphecca setup              # zwei Fragen: lokal oder Cloud, Pfad oder API-Key
+alphecca                    # chatten
 ```
 
 Es gibt keine Abhängigkeiten außer der Standardbibliothek — `pip` lädt genau dieses eine Paket.
-Ohne Installation im System: `pipx run altair-agent altair setup`.
+Ohne Installation im System: `pipx run alphecca alphecca setup`.
 Aus dem Repo (neuester Stand, auch zwischen zwei Releases):
-`pip install git+https://github.com/d3z4d0r-collab/altair`.
+`pip install git+https://github.com/d3z4d0r-collab/alphecca`.
 
-PyPI-Seite: <https://pypi.org/project/altair-agent/>
+PyPI-Seite: <https://pypi.org/project/alphecca/>
 
 **3. Zip (nichts wird installiert, alles im Ordner)**
 
@@ -121,14 +120,14 @@ Zip aus dem Release entpacken, dann `Start.cmd` (Windows) oder `./start.sh` (Lin
 Python 3.11+. Gut für USB-Stick oder wenn nichts ins System geschrieben werden soll; Daten,
 Verlauf und Bilder landen im Unterordner `.daten`.
 
-Dieselbe Konfiguration für alle drei Wege: `altair setup` schreibt `backends.json`, `altair config
-zeigen` zeigt sie mit maskierten Keys, `altair doctor` sagt, ob das Backend wirklich antwortet.
+Dieselbe Konfiguration für alle drei Wege: `alphecca setup` schreibt `backends.json`, `alphecca config
+zeigen` zeigt sie mit maskierten Keys, `alphecca doctor` sagt, ob das Backend wirklich antwortet.
 
 ## Dashboard statt Konsole
 
 ```
-altair serve            # http://127.0.0.1:8765
-altair serve --offen    # öffnet den Browser gleich mit
+alphecca serve            # http://127.0.0.1:8765
+alphecca serve --offen    # öffnet den Browser gleich mit
 ```
 
 Ohne Tippen: im Zip liegt `Dashboard.cmd` (Windows) bzw. `dashboard.sh` (Linux) — Doppelklick,
@@ -136,16 +135,16 @@ Browser geht auf, fertig.
 
 ### Vektoren: Embedding-Modell auf Knopfdruck
 
-Für semantisches Gedächtnis braucht altair ein Embedding-Modell. Es wird **nicht mitgeliefert** —
+Für semantisches Gedächtnis braucht alphecca ein Embedding-Modell. Es wird **nicht mitgeliefert** —
 es kommt auf Wunsch in den Datenordner, und läuft wahlweise auf der CPU oder über Vulkan auf der
 Grafikkarte:
 
 ```
-altair einbetten                 # lädt und startet (Standard: Qwen3-Embedding, CPU)
-altair einbetten --gpu           # über Vulkan auf die GPU
-altair einbetten --modell bge-small   # klein: 37 MB statt 639 MB
-altair einbetten --status
-altair einbetten --stop
+alphecca einbetten                 # lädt und startet (Standard: Qwen3-Embedding, CPU)
+alphecca einbetten --gpu           # über Vulkan auf die GPU
+alphecca einbetten --modell bge-small   # klein: 37 MB statt 639 MB
+alphecca einbetten --status
+alphecca einbetten --stop
 ```
 
 Im Dashboard steht dieselbe Wahl als Karte **Vektoren** (Modell, Gerät, Laden & starten) mit
@@ -159,7 +158,7 @@ Fortschritt in MB.
 Was dabei geladen wird: `llama-server` von llama.cpp (25,7 MB CPU / 39 MB Vulkan, neueste Release
 mit passendem Asset — die „latest"-Release ist nur ein Zeiger und hat keine Binaries) und die
 GGUF-Datei von HuggingFace. Beides landet in `<Datenordner>/modelle/`, nichts im Programmordner.
-Der Server wird **abgekoppelt** gestartet, damit er weiterläuft, wenn `altair einbetten` fertig ist.
+Der Server wird **abgekoppelt** gestartet, damit er weiterläuft, wenn `alphecca einbetten` fertig ist.
 
 Gemessen mit `qwen3-0.6b` auf CPU: „Wann kann ich den Mietvertrag kündigen?" → Treffer auf den
 Satz „Der Mietvertrag hat eine Kündigungsfrist von drei Monaten." mit **0,729** (Trefferquote
@@ -229,7 +228,7 @@ Ein Bild anhängen — im Dashboard über den 🖼-Knopf (Dateiwahl, Vorschau-Ch
 Miniatur in der eigenen Blase), in der CLI mit `@bild:` vor dem Pfad:
 
 ```
-altair chat cli "@bild:urlaub.jpg Was ist auf dem Bild zu sehen?"
+alphecca chat cli "@bild:urlaub.jpg Was ist auf dem Bild zu sehen?"
 ```
 
 Das Bild geht als OpenAI-kompatibler Content-Array ans Backend (`image_url` mit `data:`-URL,
@@ -238,12 +237,12 @@ Im Verlauf bleibt nur der Dateiname (`[Bild angehängt: urlaub.jpg]`) — kein B
 Folgeturn aufblähen würde; das Bild gilt für diesen Turn.
 
 Meldet das Backend keine Bildmodalität (`/v1/models` → `capabilities`, `/props` → `modalities`),
-wird **nicht** gepostet: altair sagt in einem Satz, dass das Modell kein Bild annimmt, und
+wird **nicht** gepostet: alphecca sagt in einem Satz, dass das Modell kein Bild annimmt, und
 spart die Tokens.
 
 ### Whisper und TTS — Platzhalter, keine Modelle
 
-altair bringt kein Sprachmodell mit, also auch keine Stimme. Das Dashboard zeigt beide Knöpfe und
+alphecca bringt kein Sprachmodell mit, also auch keine Stimme. Das Dashboard zeigt beide Knöpfe und
 sagt dir, **was** fehlt und **wohin** es gehört:
 
 ```json
@@ -295,7 +294,7 @@ Beides gilt auch lokal: faster-whisper-server, LocalAI oder llama.cpp mit Whispe
 Whisper, Qwen3-TTS / XTTS / Piper für TTS — was ins Haus passt.
 
 Der Block steht in `backends.json` neben `"backends"`, oder per Umgebungsvariable
-`ALTAIR_WHISPER_URL` / `ALTAIR_WHISPER_KEY` / `ALTAIR_TTS_URL` / `ALTAIR_TTS_KEY`. Beide Endpunkte
+`ALPHECCA_WHISPER_URL` / `ALPHECCA_WHISPER_KEY` / `ALPHECCA_TTS_URL` / `ALPHECCA_TTS_KEY`. Beide Endpunkte
 müssen OpenAI-kompatibel sein: Whisper nimmt `multipart` an `<url>/audio/transcriptions`, TTS
 bekommt `{"model", "input", "voice"}` und antwortet mit Audiodaten. Fehlerantworten zeigt das
 Dashboard im Klartext (`HTTP 400: The model … requires terms acceptance …`), nicht als „HTTPError". Ist nichts eingetragen,
@@ -306,18 +305,18 @@ Zwei Entscheidungen, die du kennen solltest:
 
 - **Er lauscht nur auf `127.0.0.1`** und verlangt ein Zufallstoken, das im ausgelieferten HTML steht.
   Ein Agent mit Werkzeugen gehört nicht ungefragt ins Netz. `--host 0.0.0.0` geht, warnt aber und
-  verlangt `ALTAIR_WEB_TOKEN`.
+  verlangt `ALPHECCA_WEB_TOKEN`.
 - **Kein Verlaufs-Browser für alles**: das Dashboard zeigt die aktuelle Unterhaltung
   (`web-xxxxxx`), das Gedächtnis und den Status. Alte Chats liegen weiter in der Datenbank
-  (`altair chats list`) — Absicht, sonst wächst die Oberfläche mit ihren Listen.
+  (`alphecca chats list`) — Absicht, sonst wächst die Oberfläche mit ihren Listen.
 
 ## Loslegen
 
 ```bash
-python -m altair.doctor            # prüft jedes Backend aus backends.json
-python -m altair.doctor ollama     # nur eines
-python -m altair.doctor --json     # maschinenlesbar (für die Erststart-UI)
-python -m unittest discover -s altair/tests -t .   # Tests, ohne Netz
+python -m alphecca.doctor            # prüft jedes Backend aus backends.json
+python -m alphecca.doctor ollama     # nur eines
+python -m alphecca.doctor --json     # maschinenlesbar (für die Erststart-UI)
+python -m unittest discover -s alphecca/tests -t .   # Tests, ohne Netz
 ```
 
 `backends.json` ist die einzige Konfiguration:
@@ -343,18 +342,18 @@ Keys stehen nie in der Datei: `"api_key": "env:OPENROUTER_API_KEY"` oder `"confi
 ## Erststart: zwei Fragen
 
 ```
-python -m altair.setup
+python -m alphecca.setup
 ```
 
 ```
-altair einrichten — zwei Fragen, dann läuft es.
+alphecca einrichten — zwei Fragen, dann läuft es.
 
 Läuft dein Modell auf DIESEM Rechner oder über eine Cloud-API?
   1) lokal   (llama.cpp, LM Studio, Ollama, vLLM auf diesem Rechner oder im LAN)
   2) cloud   (OpenRouter, OpenAI oder eine eigene API mit Key)
 ```
 
-- **lokal** → Adresse (Vorgabe `http://localhost:1234/v1`), altair fragt `/v1/models` und
+- **lokal** → Adresse (Vorgabe `http://localhost:1234/v1`), alphecca fragt `/v1/models` und
   bietet die gefundenen Modelle an, prüft sofort (`65536 Tokens · Vision`).
 - **cloud** → Anbieter wählen oder eigene URL, Modell, dann der Key — **Eingabe ohne Echo**.
 
@@ -365,12 +364,12 @@ Umgebung und es wird nichts geschrieben.
 ## Was nicht ins Paket geht
 
 ```
-python -m altair.paket      # baut altair-<version>.zip
+python -m alphecca.paket      # baut alphecca-<version>.zip
 ```
 
 Whitelist statt Blacklist: ins Zip kommen nur `README.md`, `backends.example.json`, die vier
-Starter und `altair/`. **Nicht** hinein: `backends.json` (deine Adressen), `keys.json`,
-`altair.sqlite` (dein Verlauf), `__pycache__`.
+Starter und `alphecca/`. **Nicht** hinein: `backends.json` (deine Adressen), `keys.json`,
+`alphecca.sqlite` (dein Verlauf), `__pycache__`.
 
 Zusätzlich prüft der Bau **jede** Datei gegen Muster — private IP-Bereiche, absolute
 Benutzerpfade, Key-Formen — und **bricht ab**, wenn etwas gefunden wird:
@@ -388,7 +387,7 @@ gescannt. Befund ⇒ Abbruch:
 
 ```
 [TRUFFLEHOG] 26 Dateien gescannt, kein Geheimnis gefunden
-[OK] altair-0.4.0.zip — 26 Dateien, 43 KB
+[OK] alphecca-0.4.0.zip — 26 Dateien, 43 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
@@ -398,10 +397,10 @@ Muster im Modul zuständig; zusammen decken sie beides ab.
 ## Der Agent selbst
 
 ```bash
-python -m altair "Sag nur: ok"                 # ein Turn, Standard-Backend
-python -m altair --backend ollama "Wie spät?"  # anderes Backend
-python -m altair --chat test1 "..."            # eigener Verlauf
-ALTAIR_TG_TOKEN=… python -m altair.telegram    # Telegram-Bridge
+python -m alphecca "Sag nur: ok"                 # ein Turn, Standard-Backend
+python -m alphecca --backend ollama "Wie spät?"  # anderes Backend
+python -m alphecca --chat test1 "..."            # eigener Verlauf
+ALPHECCA_TG_TOKEN=… python -m alphecca.telegram    # Telegram-Bridge
 ```
 
 Gemessen gegen ein llama.cpp mit 65k und Gemma-4-26B (lokal, 0 €):
@@ -416,7 +415,7 @@ Das dritte ist der interessante Fall: Zeitfragen werden **vor** dem Modellaufruf
 als verbindlicher Fakt in den Prompt gelegt. Belegt ist, warum: mit einer Vorantwort im Verlauf
 („Es ist 10:03 Uhr") antwortete das Modell beim nächsten Mal aus dem Gedächtnis statt das
 Werkzeug zu rufen — eine Stunde falsch, ohne Fehlermeldung. Der Rig läuft auf UTC, ein deutscher
-Nutzer sitzt in CET. Mit `ALTAIR_TZ=Europe/Berlin` kommt 11:04 statt 10:04.
+Nutzer sitzt in CET. Mit `ALPHECCA_TZ=Europe/Berlin` kommt 11:04 statt 10:04.
 
 Werkzeuge sind absichtlich harmlos: `uhrzeit`, `rechnen` (ast, kein `eval`), `notiz_speichern`.
 Kein Datei-, Shell- oder SQL-Zugriff — in einem Produkt, das Fremde installieren, ist das eine
@@ -441,19 +440,19 @@ nachher:  === rig-lan — http://...        Modalitäten   Gedächtnis   Grüße
 ```
 
 Ohne UTF-8 kommt jede Antwort mit Umlauten als Ersatzzeichen an. Kein Absturz, nur Murks —
-die Sorte Fehler, die als "läuft nicht" gemeldet wird. `altair/konsole.py` stellt jeden
+die Sorte Fehler, die als "läuft nicht" gemeldet wird. `alphecca/konsole.py` stellt jeden
 Einstiegspunkt vor dem ersten `print` auf UTF-8.
 
-**Daten liegen im Benutzerordner**, nicht neben dem Programm: `%LOCALAPPDATA%\altair` bzw.
-`~/.local/share/altair` (überschreibbar mit `ALTAIR_HOME`). Ein entpacktes Programm darf
+**Daten liegen im Benutzerordner**, nicht neben dem Programm: `%LOCALAPPDATA%\alphecca` bzw.
+`~/.local/share/alphecca` (überschreibbar mit `ALPHECCA_HOME`). Ein entpacktes Programm darf
 nicht davon ausgehen, dass sein eigener Ordner beschreibbar ist — nach `C:\Program Files`
 ist er es nicht.
 
-`python -m altair.doctor` zeigt die Plattform zuerst:
+`python -m alphecca.doctor` zeigt die Plattform zuerst:
 
 ```
 [PLATTFORM] Windows 11 | Python 3.13.15 | Konsole utf-8 | tzdata 2025.3
-[DATEN]     %LOCALAPPDATA%\altair (beschreibbar)
+[DATEN]     %LOCALAPPDATA%\alphecca (beschreibbar)
 ```
 
 Belegt auf beiden Systemen: 69 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
@@ -468,7 +467,7 @@ Kein Modellaufruf: der Prompt wird direkt an ComfyUI geschickt, also 0 Tokens un
 ```
 du: Mach mir ein Bild von einer Katze auf einem Sofa
 [TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct
-Bild fertig in 42.3 s — /home/du/.local/share/altair/bilder/20261213-105502-918273.png
+Bild fertig in 42.3 s — /home/du/.local/share/alphecca/bilder/20261213-105502-918273.png
 (lokal erzeugt, 0 ct)
 ```
 
@@ -482,12 +481,12 @@ Eingerichtet wird es in `backends.json` (optionaler Block, alles hat Vorgaben):
 }
 ```
 
-Ohne `checkpoint` nimmt altair den ersten, den ComfyUI anbietet. Der Weg ist der offizielle
+Ohne `checkpoint` nimmt alphecca den ersten, den ComfyUI anbietet. Der Weg ist der offizielle
 HTTP-Weg (`/prompt` → `/history` → `/view`), der Workflow ist der Standard-Text2Bild-Graph.
 Kein Fremd-Workflow, keine eigenen Nodes: was im ComfyUI installiert ist, bleibt Sache des Nutzers.
 
-**Ist keine ComfyUI da, sagt altair ehrlich, was fehlt** — vor dem Modellaufruf, ohne Token und
-ohne erfundene Links. Geprüft werden ComfyUI (`ALTAIR_COMFY_URL`, angetestet über
+**Ist keine ComfyUI da, sagt alphecca ehrlich, was fehlt** — vor dem Modellaufruf, ohne Token und
+ohne erfundene Links. Geprüft werden ComfyUI (`ALPHECCA_COMFY_URL`, angetestet über
 `/system_stats`) und ein TAMS-Token (`TENSORART_TOKEN`/`TAMS_API_KEY`, nur als Hinweis — TAMS
 wird nicht aufgerufen). Ist beides nicht da:
 
@@ -505,12 +504,12 @@ Kosten: `[TURN] 0 Aufruf(e) | 0 in / 0 out | 0.00 ct`. Erkannt wird die Absicht,
 Stichwort — „Vorbild", „Bildschirm", „Sag mal" und „Wie male ich mir die Zukunft aus?" lösen
 nichts aus.
 
-altair erzeugt keine Bilder — Text, Werkzeuge, Verlauf. Wer Bilderzeugung braucht, landet bei
+alphecca erzeugt keine Bilder — Text, Werkzeuge, Verlauf. Wer Bilderzeugung braucht, landet bei
 **TAMS** (Tensor.Art Model Service): API-Keys und Modellliste unter
 <https://tams.tensor.art/> (Doku: <https://tams-docs.tensor.art/>). Bewusst nicht die Hauptseite
 `tensorart.art` — dort gibt es keine API.
 
-Der Link steht an **einer** Stelle im Code: `altair/links.py`. Dort ist auch der Platzhalter
+Der Link steht an **einer** Stelle im Code: `alphecca/links.py`. Dort ist auch der Platzhalter
 `AFFILIATE`. TAMS hat derzeit kein Partnerprogramm; sobald es eines gibt (oder eine andere
 Empfehlung dazukommt), wird nur diese Zeile gefüllt — Assistent und README zeigen dann
 automatisch den neuen Link.
@@ -521,36 +520,36 @@ Alles, was man auf der laufenden Maschine ändern will, geht über einen Befehl 
 kein Neustart:
 
 ```
-altair                        Chat (beim ersten Start fragt der Assistent)
-altair "Wie spät ist es?"     ein Turn, direkt
-altair chat bob "Hallo"       in einem bestimmten Chat
-altair setup                  Backend einrichten (lokal oder Cloud, Pfad oder Key)
-altair doctor                 Diagnose: Plattform, Gedächtnis, Backends, Fenster
-altair backend list           Backends zeigen
-altair backend test cloud     Erreichbarkeit und Kontextfenster prüfen
-altair backend default local  Standard-Backend setzen
-altair backend remove cloud   Backend entfernen (das letzte bleibt)
-altair memory list            was es sich gemerkt hat — mit Vektor-Kennzeichnung
-altair memory search "wo wohne ich"   was es zu einer Frage findet, mit Ähnlichkeitswerten
-altair memory add --global "ich trinke keinen Kaffee"
-altair memory forget 12       einen Fakt löschen (samt Vektor)
-altair chats list             Chats mit Zeilenzahl und Datum
-altair chats delete --all     Verlauf aufräumen (Gedächtnis bleibt)
-altair config zeigen          Konfiguration ohne Schlüssel
-altair version                Version, Python, Datenordner
-altair update                 git pull --ff-only + Tests (nur in einer Git-Kopie)
+alphecca                        Chat (beim ersten Start fragt der Assistent)
+alphecca "Wie spät ist es?"     ein Turn, direkt
+alphecca chat bob "Hallo"       in einem bestimmten Chat
+alphecca setup                  Backend einrichten (lokal oder Cloud, Pfad oder Key)
+alphecca doctor                 Diagnose: Plattform, Gedächtnis, Backends, Fenster
+alphecca backend list           Backends zeigen
+alphecca backend test cloud     Erreichbarkeit und Kontextfenster prüfen
+alphecca backend default local  Standard-Backend setzen
+alphecca backend remove cloud   Backend entfernen (das letzte bleibt)
+alphecca memory list            was es sich gemerkt hat — mit Vektor-Kennzeichnung
+alphecca memory search "wo wohne ich"   was es zu einer Frage findet, mit Ähnlichkeitswerten
+alphecca memory add --global "ich trinke keinen Kaffee"
+alphecca memory forget 12       einen Fakt löschen (samt Vektor)
+alphecca chats list             Chats mit Zeilenzahl und Datum
+alphecca chats delete --all     Verlauf aufräumen (Gedächtnis bleibt)
+alphecca config zeigen          Konfiguration ohne Schlüssel
+alphecca version                Version, Python, Datenordner
+alphecca update                 git pull --ff-only + Tests (nur in einer Git-Kopie)
 ```
 
-`altair memory search` ist der Befehl, der beim Einrichten am meisten hilft: er zeigt, welche
+`alphecca memory search` ist der Befehl, der beim Einrichten am meisten hilft: er zeigt, welche
 Fakten gefunden werden, mit welchem Ähnlichkeitswert und über welchen Weg (Stichwort oder Vektor).
 
 ## Voraussetzungen
 
 - **Python 3.11+** (getestet: 3.14 auf Linux, 3.13 auf Windows), sonst nichts. Kein `pip`, keine
-  virtuellen Umgebungen, keine GPU-Erkennung — altair bringt kein Modell mit.
+  virtuellen Umgebungen, keine GPU-Erkennung — alphecca bringt kein Modell mit.
 - Ein **OpenAI-kompatibles Backend** für Text: llama.cpp, LM Studio, Ollama, vLLM oder eine
   Cloud-API mit Key.
-- Optional **ComfyUI** für Bilder. Ohne ComfyUI erklärt altair den Bildwunsch freundlich,
+- Optional **ComfyUI** für Bilder. Ohne ComfyUI erklärt alphecca den Bildwunsch freundlich,
   statt etwas zu erfinden.
 
 Drei Wege, es zu starten:
@@ -559,14 +558,14 @@ Drei Wege, es zu starten:
 # 1) Zip entpacken, dann
 ./start.sh                 # Linux          bzw.   Start.cmd   (Windows, Doppelklick)
 # 2) aus dem Repository
-pipx install .             # gibt den Befehl "altair"
+pipx install .             # gibt den Befehl "alphecca"
 # 3) ohne Installation, direkt aus dem Ordner
-python -m altair "Sag nur: ok"
+python -m alphecca "Sag nur: ok"
 ```
 
 ## Gedächtnis einrichten
 
-Vektoren brauchen einen Embedding-Endpunkt. Ohne ihn läuft altair weiter, erinnert sich dann aber
+Vektoren brauchen einen Embedding-Endpunkt. Ohne ihn läuft alphecca weiter, erinnert sich dann aber
 nur über Stichwörter — der Doctor sagt es dir:
 
 ```
@@ -597,27 +596,27 @@ Gemessenes Verhalten (qwen3-embed-0.6b + Gemma-4-26B, lokal):
 
 ## Erweitern
 
-Alles, was altair kann, ist ein kleines Modul — Erweitern heißt: eine Datei anfassen, Tests laufen
+Alles, was alphecca kann, ist ein kleines Modul — Erweitern heißt: eine Datei anfassen, Tests laufen
 lassen, fertig. Keine Plugins, keine Registrierung, keine Reihenfolge zum Einhalten.
 
-**Ein Werkzeug hinzufügen** (drei Stellen in `altair/tools.py`):
+**Ein Werkzeug hinzufügen** (drei Stellen in `alphecca/tools.py`):
 
 1. Funktion `def wetter(ort: str) -> str:` — sie gibt Text zurück, den das Modell liest.
 2. Ein Eintrag in `SCHEMAS` (Name, Beschreibung, JSON-Parameter) — was das Modell sieht.
 3. Ein Zweig in `ausfuehren(name, argumente)` — was tatsächlich läuft (Rückgabe: Text,
    den das Modell liest; Fehler als Text, nicht als Traceback).
 
-Danach `python -m unittest discover -s altair/tests -t .`. Das Budget nimmt neue Werkzeuge
+Danach `python -m unittest discover -s alphecca/tests -t .`. Das Budget nimmt neue Werkzeuge
 automatisch auf; bei kleinen Fenstern werden sie weggelassen, statt den Turn zu sprengen.
 
-**Ein Backend hinzufügen** braucht keinen Code: `altair backend add --cloud --name groq
+**Ein Backend hinzufügen** braucht keinen Code: `alphecca backend add --cloud --name groq
 --url https://api.groq.com/openai/v1 --model … --key-env GROQ_API_KEY`.
 
-**Gedächtnis erweitern**: neue Faktenmuster in `altair/gedaechtnis.py` (`FAKT_MUSTER`), neue
+**Gedächtnis erweitern**: neue Faktenmuster in `alphecca/gedaechtnis.py` (`FAKT_MUSTER`), neue
 Embedding-Modelle in `backends.json` unter `einbetten`. Die Schwelle gehört gemessen, nicht
-geraten — der Weg steht im Kopf von `altair/vektoren.py`.
+geraten — der Weg steht im Kopf von `alphecca/vektoren.py`.
 
-**Bilder**: `altair/comfy.py` spricht den Standard-Graph; andere Workflows brauchen eine eigene
+**Bilder**: `alphecca/comfy.py` spricht den Standard-Graph; andere Workflows brauchen eine eigene
 `_workflow()`-Funktion, der Rest bleibt.
 
 Was absichtlich fehlt: ein Plugin-System mit Ladereihenfolge, Hooks und Abhängigkeiten. Das ist
@@ -642,10 +641,10 @@ Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
 - **Keine Telemetrie, kein Server dazwischen.** Netzverkehr geht ausschließlich an die Endpunkte,
   die du selbst einträgst (dein Backend, optional ComfyUI, optional Telegram).
 - Verlauf, Gedächtnis, Schlüssel und Bilder liegen im **Benutzerordner**
-  (`%LOCALAPPDATA%\altair` bzw. `~/.local/share/altair`, umschaltbar mit `ALTAIR_HOME`).
+  (`%LOCALAPPDATA%\alphecca` bzw. `~/.local/share/alphecca`, umschaltbar mit `ALPHECCA_HOME`).
   Löschen heißt: diesen Ordner löschen.
 - `backends.json`, `keys.json`, `*.sqlite` und `bilder/` stehen in `.gitignore` und kommen nicht
-  ins Paket — geprüft von `python -m altair.paket`.
+  ins Paket — geprüft von `python -m alphecca.paket`.
 
 ## Stand
 
@@ -656,4 +655,4 @@ Windows- und Linux-Starter, **69 Tests ohne Netz** — grün auf Linux 3.14 und 
 
 Es fehlt: Erststart-UI (die Doctor-Felder als Webformular), Verpackung (Embeddable Python +
 `Start.cmd` statt unsignierter onefile-EXE), und ein zweiter Bot-Token für den Live-Test der
-Bridge — **ein Token = ein Poller**, sonst konkurriert altair mit dem privaten Bot um Updates.
+Bridge — **ein Token = ein Poller**, sonst konkurriert alphecca mit dem privaten Bot um Updates.

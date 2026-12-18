@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# altair starten — Linux. Gleiches Verhalten wie Start.cmd auf Windows.
+# alphecca starten — Linux. Gleiches Verhalten wie Start.cmd auf Windows.
 set -u
 cd "$(dirname "$0")"
 export PYTHONUTF8=1
@@ -17,7 +17,7 @@ if [ -z "$PY" ]; then
 fi
 
 if [ $# -eq 0 ]; then
-  echo "[altair] Telegram-Bridge startet. Token muss in ALTAIR_TG_TOKEN stehen."
-  exec "$PY" -m altair.telegram
+  echo "[alphecca] Telegram-Bridge startet. Token muss in ALPHECCA_TG_TOKEN stehen."
+  exec "$PY" -m alphecca.telegram
 fi
-exec "$PY" -m altair "$@"
+exec "$PY" -m alphecca "$@"

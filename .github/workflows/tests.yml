@@ -18,8 +18,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Tests (ohne Netz, ohne Abhängigkeiten)
-        run: python -m unittest discover -s altair/tests -t . -v
+        run: python -m unittest discover -s alphecca/tests -t . -v
         env:
           PYTHONUTF8: "1"
       - name: Paketprüfung (keine Adressen, keine Keys)
-        run: python -m altair.paket --pruefen
+        run: python -m alphecca.paket --pruefen

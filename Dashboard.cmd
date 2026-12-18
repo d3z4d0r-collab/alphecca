@@ -1,5 +1,5 @@
 @echo off
-rem altair Dashboard im Browser — Windows 11. Doppelklick, fertig.
+rem alphecca Dashboard im Browser — Windows 11. Doppelklick, fertig.
 setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
@@ -18,7 +18,7 @@ if not defined PY (
   exit /b 2
 )
 
-%PY% -m altair serve --offen %*
+%PY% -m alphecca serve --offen %*
 if errorlevel 1 (
   echo.
   echo Der Server wurde beendet. Nochmal starten: Dashboard.cmd
