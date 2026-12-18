@@ -1,7 +1,7 @@
 # Wer pflegt das hier
 
 > **Zuständig: die Hermes-Cloud-Instanz „alphecca Repo-Pflege"** (30-Minuten-Cron auf Issues, PRs **und
-> Releases**). Der frühere lokale Pflege-Cron auf `H:/Agent/apps/altair-repo` ist abgeschaltet; lokale
+> Releases**). Der frühere lokale Pflege-Cron auf `H:/Agent/apps/alphecca-repo` ist abgeschaltet; lokale
 > Profile pflegen dieses Repo nicht mehr. Arbeitsregeln für jeden Agenten: `AGENTS.md`.
 >
 > **Aktueller Stand und Übergabe:** `HANDOVER.md`. Dort stehen Version, Commit, Hashes, was belegt
