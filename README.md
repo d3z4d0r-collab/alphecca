@@ -1,5 +1,11 @@
 # altair
 
+**English** — a context-frugal, extensible LLM agent in ~85 KB that brings no model of its own:
+point it at the backend you already run (llama.cpp, LM Studio, Ollama, vLLM, any
+OpenAI-compatible API) and get a chat CLI, a localhost dashboard, tool calls, a local vector
+memory, image input and a per-turn token receipt (`[TURN] … in / … out`). Built to keep 12B
+models on 12 GB VRAM usable. *The full docs below are in German.*
+
 **Ein kontext-sparsamer, erweiterbarer Agent in rund 85 KB, der kein Modell mitbringt.**
 
 > **Bitte testen — gesucht sind Erfahrungen mit 12B-Modellen auf 12 GB VRAM.** Genau dort

@@ -1,12 +1,12 @@
 [project]
 name = "altair-agent"
-description = "Schlanker Chat-Agent ohne eigenes Modell: eigenes Backend, Vektorgedächtnis lokal, CLI."
+description = "Context-frugal LLM agent for your own backend (llama.cpp, Ollama, LM Studio, OpenRouter): stdlib-only, no bundled model, token receipt per turn."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "D3ZZ" }]
-keywords = ["agent", "llm", "llama.cpp", "ollama", "openai-compatible", "slim"]
+keywords = ["agent", "llm", "local-llm", "llama.cpp", "ollama", "lm-studio", "vllm", "openai-compatible", "cli", "low-vram", "no-dependencies", "telegram-bot", "stdlib", "slim"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.11",
