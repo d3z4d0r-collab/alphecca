@@ -581,6 +581,29 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("flex-direction:column", roh)      # Seitenleiste nach oben
         self.assertIn("min-width:0", roh)                # Textfeld darf schrumpfen, nicht verschwinden
 
+    def test_startkarte_und_rezept_klappe(self):
+        """Startkarte füllt die Eingabe, verschwindet beim Senden; das Rezept steckt in einer Klappe.
+
+        Beides war 0.11.1 nur im Browser geprüft (HANDOVER: „Kein Test deckt die Startkarte/
+        `<details>`-Klappe ab"). Wer das Markup umbaut, verliert es sonst still.
+        """
+        code, roh = self._ruf("/")
+        self.assertEqual(code, 200)
+        # Startkarte: Titel, Hinweis und genau drei klickbare Vorschläge.
+        self.assertIn('id="start"', roh)
+        self.assertIn('class="start-titel"', roh)
+        self.assertEqual(roh.count('class="vorschlag"'), 3)
+        self.assertIn("Was kannst du?", roh)
+        # Klick füllt die Eingabe (kein Auto-Senden), Senden entfernt die Karte.
+        self.assertIn("EINGABE.value = k.textContent", roh)
+        self.assertIn('querySelector("#start")', roh)
+        self.assertIn("start.remove()", roh)
+        # Rezept: zugeklappte Klappe, kein offener JSON-Kasten in der Seitenleiste.
+        self.assertIn('<details class="hinweis-kasten" id="sprache-hinweis"', roh)
+        self.assertIn("<summary>Rezept für backends.json</summary>", roh)
+        self.assertIn('id="sprache-rezept"', roh)
+        self.assertIn('id="sprache-hinweis" style="display:none"', roh)
+
     def test_seite_enthaelt_token(self):
         code, seite = self._ruf("/", token=False)
         self.assertEqual(code, 200)
