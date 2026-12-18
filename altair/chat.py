@@ -29,7 +29,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from altair import backend as backend_mod
 from altair import budget as budget_mod
-from altair import bilder, comfy, gedaechtnis as gedaechtnis_mod, pfade, registry, tools, vektoren
+from altair import bilder, comfy, gedaechtnis as gedaechtnis_mod, pfade, registry, tools, vektoren, vision
 
 # %LOCALAPPDATA%\altair auf Windows, ~/.local/share/altair auf Linux — nicht neben das Programm,
 # denn dort darf nach dem Entpacken oft nicht geschrieben werden.
@@ -152,6 +152,15 @@ def _einbetter() -> Optional[Dict[str, Any]]:
 def _schaetzen(text: str) -> int:
     """Tokens schätzen, wenn das Backend keine usage liefert. Deutsch ≈ 3 Zeichen/Token."""
     return max(1, int(len(text) / 3))
+
+
+def _text_aus(inhalt: Any) -> str:
+    """Text einer Nachricht — auch wenn sie als Content-Array (Text + Bild) kommt."""
+    if isinstance(inhalt, str):
+        return inhalt
+    if isinstance(inhalt, list):
+        return " ".join(str(t.get("text") or "") for t in inhalt if isinstance(t, dict))
+    return str(inhalt or "")
 
 
 @dataclass
@@ -309,17 +318,37 @@ class Chat:
         return Antwort(hinweis, 0, 0, 0, 0.0, [])
 
     # -- Der Turn -------------------------------------------------------------------
-    def antworten(self, chat_id: str, prompt: str) -> Antwort:
+    def antworten(self, chat_id: str, prompt: str,
+                  bild: Optional[str] = None) -> Antwort:
         # Fakten aus der Nachricht sichern, BEVOR der Turn läuft: dann gilt schon in diesem
         # Turn, was der Nutzer gerade über sich gesagt hat.
         self.fakten_merken(chat_id, prompt)
-        # Bildwunsch: ehrlich erklären, was fehlt — kein Modellaufruf, keine Kosten,
+        # Bildwunsch (erzeugen): ehrlich erklären, was fehlt — kein Modellaufruf, keine Kosten,
         # und es funktioniert auch dann, wenn das Text-Backend gerade nicht antwortet.
-        if bilder.bild_absicht(prompt):
+        # Mit angehängtem Bild ist es aber eine Bildfrage, keine Bildbestellung.
+        if not bild and bilder.bild_absicht(prompt):
             antwort = self._bild_turn(chat_id, prompt)
             if antwort is not None:
                 return antwort
         k = self.kontext()
+        bild_url = bild_name = ""
+        if bild:
+            try:
+                bild_url, bild_name = vision.als_data_url(bild)
+            except ValueError as exc:
+                text = f"Bild nicht gelesen: {exc}"
+                self._speichern(chat_id, "user", prompt)
+                self._speichern(chat_id, "assistant", text)
+                return Antwort(text, 0, 0, 0, 0.0, [])
+            if not k.info.kann_bild:
+                # Ehrlich nein sagen statt ein Bild zu schicken, das das Backend ablehnt
+                # oder still wegwirft: keine Tokens, kein HTTP 400, kein falsches Selbstlob.
+                text = ("Dieses Backend meldet keine Bildmodalität — ich schicke das Bild nicht. "
+                        "Was hilft: ein multimodales Modell laden (z. B. Gemma 3/4 mit mmproj, "
+                        "Qwen-VL, LLaVA) oder in backends.json ein anderes Modell/Backend wählen.")
+                self._speichern(chat_id, "user", prompt + f"\n[Bild angehängt: {bild_name}]")
+                self._speichern(chat_id, "assistant", text)
+                return Antwort(text, 0, 0, 0, 0.0, [])
         system = BASIS_PROMPT
         fakten = _vorab_fakten(prompt, chat_id, self)
         if fakten:
@@ -335,7 +364,15 @@ class Chat:
             history = [{"role": "system", "content": system}]
             prompt_fuer_modell = prompt
         history += self.verlauf(chat_id, k.budget.verlauf_turns)
-        history.append({"role": "user", "content": prompt_fuer_modell})
+        if bild_url:
+            # OpenAI-kompatibler Content-Array: Text zuerst, dann das Bild als data-URL.
+            inhalt: Any = [{"type": "text", "text": prompt_fuer_modell},
+                           {"type": "image_url", "image_url": {"url": bild_url}}]
+        else:
+            inhalt = prompt_fuer_modell
+        history.append({"role": "user", "content": inhalt})
+        # Im Verlauf bleibt nur der Dateiname — kein Base64, das jeden Folgeturn aufblaeht.
+        prompt_gespeichert = prompt + (f"\n[Bild angehängt: {bild_name}]" if bild_url else "")
 
         schema = [] if k.dialekt.get("werkzeuge_aus") else tools.schemas(k.budget.werkzeuge)
         payload: Dict[str, Any] = {"model": k.modell, "messages": history, "temperature": 0.3}
@@ -359,9 +396,11 @@ class Chat:
             if not tool_calls:
                 text = (nachricht.get("content") or "").strip()
                 if not usage:
-                    tokens_in += sum(_schaetzen(m["content"]) for m in history)
+                    tokens_in += sum(_schaetzen(_text_aus(m.get("content"))) for m in history)
+                    if bild_url:
+                        tokens_in += vision.BILD_TOKENS
                     tokens_out += _schaetzen(text)
-                self._speichern(chat_id, "user", prompt)
+                self._speichern(chat_id, "user", prompt_gespeichert)
                 self._speichern(chat_id, "assistant", text)
                 return Antwort(text, aufrufe, tokens_in, tokens_out,
                                self._kosten(k, tokens_in, tokens_out), genutzt)
@@ -385,7 +424,7 @@ class Chat:
         tokens_in += int(usage.get("prompt_tokens") or 0)
         tokens_out += int(usage.get("completion_tokens") or 0)
         text = (((antwort.get("choices") or [{}])[0].get("message") or {}).get("content") or "").strip()
-        self._speichern(chat_id, "user", prompt)
+        self._speichern(chat_id, "user", prompt_gespeichert)
         self._speichern(chat_id, "assistant", text)
         return Antwort(text, aufrufe, tokens_in, tokens_out,
                        self._kosten(k, tokens_in, tokens_out), genutzt)

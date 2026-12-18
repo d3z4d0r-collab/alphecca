@@ -204,9 +204,28 @@ Was steht in @datei:vertrag.md zur Kündigungsfrist?
 ```
 
 Der Inhalt geht als Block in den Prompt — begrenzt auf 6.000 Zeichen pro Datei und 12.000 pro
-Turn, mit Hinweis im Text, wenn gekürzt wurde. Obergrenze 2 MB, nur Text (kein PDF, keine Bilder:
-dafür gäbe es ohne Abhängigkeiten keine saubere Lösung). Dateien liegen in `dateien/` im
-Datenordner, nicht im Modellkontext — der Agent sieht sie nur in dem Turn, in dem du sie nennst.
+Turn, mit Hinweis im Text, wenn gekürzt wurde. Obergrenze 2 MB, nur Text (kein PDF: dafür gäbe
+es ohne Abhängigkeiten keine saubere Lösung — Bilder laufen über `@bild:`, siehe unten).
+Dateien liegen in `dateien/` im Datenordner, nicht im Modellkontext — der Agent sieht sie nur
+in dem Turn, in dem du sie nennst.
+
+### Bilder als Eingabe (Vision)
+
+Ein Bild anhängen — im Dashboard über den 🖼-Knopf (Dateiwahl, Vorschau-Chip über der Eingabe,
+Miniatur in der eigenen Blase), in der CLI mit `@bild:` vor dem Pfad:
+
+```
+altair chat cli "@bild:urlaub.jpg Was ist auf dem Bild zu sehen?"
+```
+
+Das Bild geht als OpenAI-kompatibler Content-Array ans Backend (`image_url` mit `data:`-URL,
+JPEG/PNG/WebP/GIF bis 6 MB; das Format wird an den ersten Bytes erkannt, nicht an der Endung).
+Im Verlauf bleibt nur der Dateiname (`[Bild angehängt: urlaub.jpg]`) — kein Base64, das jeden
+Folgeturn aufblähen würde; das Bild gilt für diesen Turn.
+
+Meldet das Backend keine Bildmodalität (`/v1/models` → `capabilities`, `/props` → `modalities`),
+wird **nicht** gepostet: altair sagt in einem Satz, dass das Modell kein Bild annimmt, und
+spart die Tokens.
 
 ### Whisper und TTS — Platzhalter, keine Modelle
 

@@ -119,5 +119,15 @@ def probe(base_url: str, timeout: float = 6.0) -> BackendInfo:
         info.n_ctx = int((props.get("default_generation_settings") or {}).get("n_ctx") or 0) or None
         info.quantisierung = props.get("model_ftype") or ""
         info.caps = props.get("chat_template_caps") or {}
+        # llama.cpp meldet Bildmodalität hier — nicht immer zusaetzlich in /v1/models.
+        modal = props.get("modalities")
+        if isinstance(modal, dict):
+            for name, aktiv in modal.items():
+                if aktiv and name not in info.modalitaeten:
+                    info.modalitaeten.append(name)
+        elif isinstance(modal, list):
+            for name in modal:
+                if name not in info.modalitaeten:
+                    info.modalitaeten.append(name)
         info.server = props.get("build_info") or info.server
     return info

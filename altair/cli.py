@@ -89,11 +89,17 @@ def cmd_chat(args) -> int:
         print(f"{chat.verlauf_loeschen(args.chat)} Zeilen aus Chat '{args.chat}' gelöscht")
         return 0
     prompt = " ".join(args.text).strip()
+    bild_pfad = None
+    if "@bild:" in prompt:
+        from altair import vision
+        prompt, bild_pfad = vision.marker_heraus(prompt)
+        if not prompt:
+            prompt = "Was ist auf diesem Bild zu sehen?"
     if not prompt:
         print("FEHLER: kein Text. Beispiel: altair chat \"Wie spät ist es?\"")
         return 2
     try:
-        antwort = chat.antworten(args.chat, prompt)
+        antwort = chat.antworten(args.chat, prompt, bild=bild_pfad)
     except RuntimeError as exc:
         print(f"FEHLER: {exc}")
         return 1
