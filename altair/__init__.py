@@ -3,4 +3,4 @@
 Kein Modell im Paket, keine GPU-Erkennung: der Nutzer bringt sein Backend mit (llama.cpp,
 LM Studio, Ollama, vLLM, OpenRouter), altair prüft es und stellt sich darauf ein.
 """
-__version__ = "0.12.1"
+__version__ = "0.13.0"
