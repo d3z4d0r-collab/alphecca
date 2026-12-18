@@ -18,6 +18,10 @@ bilder/
 alphecca-*.zip
 alphecca.exe
 *.exe
+# Altbestand: Zips aus der Zeit vor der Umbenennung. Sie gehören genauso ans
+# Release wie die neuen — der allgemeine Ausschluss hält `git add -A` davon ab,
+# liegengebliebene Builds wieder einzuchecken (passiert bei der Umbenennung).
+altair-*.zip
 build/
 dist/
 *.egg-info/
