@@ -23,7 +23,7 @@ meinen den alten Namen samt alter Anhänge (`altair.exe`, `altair-0.12.1.zip` us
 
 Dieses Repo pflegt die **Hermes-Cloud-Instanz „alphecca Repo-Pflege"** (`cmwcyt1l…`, 30-Minuten-Cron
 auf Issues und Pull Requests, Dashboard `sublime-vice-3597--dash`). Der lokale Hermes-Cron
-`3c3f64184022` auf `H:/Agent/apps/altair-repo` ist **abgeschaltet** (pausiert, nicht gelöscht) —
+`3c3f64184022` auf `H:/Agent/apps/alphecca-repo` ist **abgeschaltet** (pausiert, nicht gelöscht) —
 zwei Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Installation dieses Nutzers ist
 gelöscht (Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo
 auf GitHub. Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
