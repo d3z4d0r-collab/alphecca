@@ -15,13 +15,13 @@ labels: bug
 
 ```
 
-**`altair version`** (Version, Python, System):
+**`alphecca version`** (Version, Python, System):
 
 ```
 
 ```
 
-**`altair doctor`** (Plattform, Gedächtnis, Backend, Fenster):
+**`alphecca doctor`** (Plattform, Gedächtnis, Backend, Fenster):
 
 ```
 

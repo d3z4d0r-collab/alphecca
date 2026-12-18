@@ -1,9 +1,9 @@
-# altair — was NICHT ins Repository gehört
+# alphecca — was NICHT ins Repository gehört
 
 # Deine Konfiguration: enthält deine Adressen und Backend-Namen
 backends.json
 keys.json
-# Datenordner, wenn jemand ALTAIR_HOME in den Projektordner legt
+# Datenordner, wenn jemand ALPHECCA_HOME in den Projektordner legt
 .daten/
 
 # Dein Verlauf, dein Gedächtnis, deine Bilder
@@ -15,8 +15,8 @@ bilder/
 # Gebaute Pakete und Install-Reste (entstehen bei `pip install .` im Projektordner)
 # und die von der CI gebaute Windows-Exe — beides gehört ans Release, nicht ins Repo:
 # ein eingechecktes Exe bleibt auf der Fassung stehen, mit der es gebaut wurde.
-altair-*.zip
-altair.exe
+alphecca-*.zip
+alphecca.exe
 *.exe
 build/
 dist/

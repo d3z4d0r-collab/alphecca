@@ -5,6 +5,16 @@ Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es ste
 und was als Nächstes dran ist. Nach jeder Änderung, die ein Release erzeugt, gehört der Stand hier
 aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
 
+## Umbenennung (18.12.2026): altair → alphecca
+
+Das Projekt heißt jetzt **alphecca** — PyPI `alphecca`, Kommando `alphecca`, Repository
+`https://github.com/d3z4d0r-collab/alphecca` (GitHub leitet die alte Adresse weiter). Im
+Arbeitsordner einer Instanz, die noch die alte Herkunft hat:
+`git remote set-url origin https://github.com/d3z4d0r-collab/alphecca.git`. Die letzte Fassung
+unter dem alten Namen ist `altair-agent` 0.13.0 (nur ein Hinweis, kein Code); alle Angaben zu
+0.13.0 und früher in diesem Dokument sind Historie und meinen den alten Namen. Der PAT in der
+Umgebung der Pflege-Instanz heißt weiterhin `ALTAIR_GH_PAT` (Name aus der altair-Zeit).
+
 ## Wer pflegt
 
 Dieses Repo pflegt die **Hermes-Cloud-Instanz „altair Repo-Pflege"** (`cmwcyt1l…`, 30-Minuten-Cron

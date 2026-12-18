@@ -1,6 +1,6 @@
 [project]
-name = "altair-agent"
-description = "Context-frugal LLM agent for your own backend (llama.cpp, Ollama, LM Studio, OpenRouter): stdlib-only, no bundled model, token receipt per turn."
+name = "alphecca"
+description = "Context-frugal LLM agent for your own backend (llama.cpp, Ollama, LM Studio, OpenRouter): stdlib-only, no bundled model; refuses instead of inventing; token receipt every turn."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
@@ -19,15 +19,15 @@ dependencies = []
 dynamic = ["version"]
 
 [project.urls]
-Homepage = "https://github.com/d3z4d0r-collab/altair"
-Repository = "https://github.com/d3z4d0r-collab/altair"
-Issues = "https://github.com/d3z4d0r-collab/altair/issues"
+Homepage = "https://github.com/d3z4d0r-collab/alphecca"
+Repository = "https://github.com/d3z4d0r-collab/alphecca"
+Issues = "https://github.com/d3z4d0r-collab/alphecca/issues"
 
 [project.scripts]
-altair = "altair.__main__:main"
+alphecca = "alphecca.__main__:main"
 
 [project.optional-dependencies]
-# Absichtlich leer: altair braucht nur die Standardbibliothek.
+# Absichtlich leer: alphecca braucht nur die Standardbibliothek.
 dev = []
 
 [build-system]
@@ -35,7 +35,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["altair"]
+packages = ["alphecca"]
 
 [tool.setuptools.dynamic]
-version = { attr = "altair.__version__" }
+version = { attr = "alphecca.__version__" }

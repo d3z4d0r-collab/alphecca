@@ -4,7 +4,7 @@ name: Release
 # Nötig, weil die Pflege-Instanz auf Linux läuft und ein Windows-Exe nicht selbst bauen kann:
 # `git push origin v0.11.0` genügt, den Rest macht die CI.
 #
-# Vorher: Version in altair/__init__.py und die Notizen in notes-<version>.md müssen stehen.
+# Vorher: Version in alphecca/__init__.py und die Notizen in notes-<version>.md müssen stehen.
 # Nachher: Hashes aus der Release-Seite in HANDOVER.md nachziehen.
 
 on:
@@ -26,34 +26,34 @@ jobs:
           python-version: "3.13"
 
       - name: Tests (ohne Netz, ohne Abhängigkeiten)
-        run: python -m unittest discover -s altair/tests -t . -v
+        run: python -m unittest discover -s alphecca/tests -t . -v
         env:
           PYTHONUTF8: "1"
 
       - name: Paketprüfung (keine Adressen, keine Keys)
-        run: python -m altair.paket --pruefen
+        run: python -m alphecca.paket --pruefen
 
       - name: PyInstaller installieren
         run: python -m pip install --quiet pyinstaller
 
       - name: Exe bauen
-        run: python -m PyInstaller --onefile --console --name altair --paths . altair/__main__.py
+        run: python -m PyInstaller --onefile --console --name alphecca --paths . alphecca/__main__.py
 
       - name: Exe startet (Rauchtest)
         shell: pwsh
         run: |
-          $out = & .\dist\altair.exe version 2>&1
+          $out = & .\dist\alphecca.exe version 2>&1
           if ($LASTEXITCODE -ne 0) { Write-Error "Exe startet nicht (Exit $LASTEXITCODE): $out" }
           $out | Select-Object -First 1
 
       - name: Zip bauen
-        run: python -m altair.paket
+        run: python -m alphecca.paket
 
       - name: Version aus dem Paket gegen den Tag prüfen
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $version = python -c "import altair; print(altair.__version__)"
+          $version = python -c "import alphecca; print(alphecca.__version__)"
           $tag = "${{ github.ref_name }}".TrimStart("v")
           if ($version -ne $tag) {
             Write-Error "Version im Code ($version) passt nicht zum Tag ($tag) - Release abgebrochen."
@@ -63,7 +63,7 @@ jobs:
       - name: Prüfsummen und Größen
         shell: pwsh
         run: |
-          $dateien = @("dist/altair.exe") + (Get-ChildItem -Filter "altair-*.zip").FullName
+          $dateien = @("dist/alphecca.exe") + (Get-ChildItem -Filter "alphecca-*.zip").FullName
           foreach ($d in $dateien) {
             if (Test-Path $d) {
               $h = (Get-FileHash -Algorithm SHA256 $d).Hash.ToLower()
@@ -77,8 +77,8 @@ jobs:
         with:
           name: release-dateien
           path: |
-            dist/altair.exe
-            altair-*.zip
+            dist/alphecca.exe
+            alphecca-*.zip
             sums.txt
 
       - name: Release veröffentlichen (nur bei Tag-Push)
@@ -88,12 +88,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $zip = (Get-ChildItem -Filter "altair-*.zip" | Select-Object -First 1).FullName
+          $zip = (Get-ChildItem -Filter "alphecca-*.zip" | Select-Object -First 1).FullName
           $notizen = "notes-" + $tag.TrimStart("v") + ".md"
           if (Test-Path $notizen) {
-            gh release create $tag dist/altair.exe $zip --title "altair $($tag.TrimStart('v'))" --notes-file $notizen
+            gh release create $tag dist/alphecca.exe $zip --title "alphecca $($tag.TrimStart('v'))" --notes-file $notizen
           } else {
-            gh release create $tag dist/altair.exe $zip --title "altair $($tag.TrimStart('v'))" --notes "Stand: siehe HANDOVER.md"
+            gh release create $tag dist/alphecca.exe $zip --title "alphecca $($tag.TrimStart('v'))" --notes "Stand: siehe HANDOVER.md"
           }
           if ($LASTEXITCODE -ne 0) { Write-Error "gh release create fehlgeschlagen" }
           gh release view $tag --json tagName,assets --jq '.tagName, (.assets[] | "\(.name)  \(.size) B")'
