@@ -60,10 +60,12 @@ Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **herunt
 laut Rauchtest im CI-Lauf `altair 0.12.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
 50 Dateien, `altair/__init__.py` darin sagt `0.12.1`. PyPI: `GET
 https://pypi.org/pypi/altair-agent/0.12.1/json` → Version 0.12.1, `info.description` enthält die
-absolute Screenshot-URL; in einer frischen venv installiert `pip install --no-cache-dir
-altair-agent` nur `altair-agent` + pip (keine Abhängigkeiten), `altair version` meldet
-`altair 0.12.1 | Python 3.14.9 | Windows 11`. Suite aus dem entpackten 0.12.0-Zip: 194 Tests OK
-(0.12.1 aendert nur README/Version, identischer Code).
+absolute Screenshot-URL; in einer frischen venv installiert `pip install altair-agent==0.12.1`
+nur `altair-agent` + pip (keine Abhängigkeiten), `altair version` meldet dort
+`altair 0.12.1 | Python 3.14.9 | Linux 6.12.119-fly` (gemessen auf der Pflege-Instanz, nicht unter
+Windows). Suite direkt aus dem entpackten `altair-0.12.1.zip`: **194 Tests OK** (55,268 s, Linux,
+`env -u ALTAIR_HOME -u ALTAIR_BACKENDS -u ALTAIR_DB`), also gegen den Code, der wirklich im Release
+steckt — nicht gegen den Vorgänger.
 
 ## Was 0.12.0 gebracht hat
 
@@ -73,13 +75,23 @@ altair-agent` nur `altair-agent` + pip (keine Abhängigkeiten), `altair version`
    Backend bekommt einen OpenAI-kompatiblen Content-Array (`image_url` data-URL, 6 MB Deckel, Format
    per Magic Bytes). Ohne Bildmodalität: **kein POST**, Antwort nennt den Grund. Im Verlauf steht nur
    `[Bild angehängt: name]`. `backend.py` liest zusätzlich `modalities.vision` aus `/props`.
-2. **0.12.1** (#19): README-Screenshot auf absolute `raw.githubusercontent.com`-URL umgestellt —
-   der relative Pfad aus 0.12.0 rendert auf PyPI nicht (kaputtes Bild an der Spitze der
-   Projektseite). Sonst nichts geaendert.
-3. **PyPI** (#9/#17): Job `pypi` in `release.yml` (build, twine check,
+2. **PyPI** (#9/#17): Job `pypi` in `release.yml` (build, twine check,
    `pypa/gh-action-pypi-publish@release/v1`, `password: ${{ secrets.PYPI_API_TOKEN }}`),
    `pyproject.toml` mit `[project.urls]`, PEP-639-Lizenz (`license = "MIT"`, `setuptools>=77`),
-   README-PyPI-Weg, Screenshot-URL absolut (rendert auch auf PyPI).
+   README-PyPI-Weg.
+
+## Was 0.12.1 gebracht hat (veröffentlicht 18.12.2026)
+
+Ein Bild, das auch auf PyPI ankommt — sonst nichts (#19).
+
+- **Screenshot-URL absolut.** 0.12.0 gab `docs/dashboard.png` an PyPI; der Paket-Index löst
+  Bildpfade nicht relativ zum Repository auf, oben auf der Projektseite blieb ein kaputtes Bild.
+  Nachgestellt vor dem Fix: `GET https://pypi.org/pypi/altair-agent/json` →
+  `info.description` enthielt `![altair Dashboard](docs/dashboard.png)`. Jetzt steht dort die
+  absolute URL auf `raw.githubusercontent.com` (auf GitHub und PyPI gleich), nach dem Release
+  gegengeprüft: absolute URL vorhanden, relative nicht mehr, Bild selbst `HTTP 200`,
+  `image/png`, 88.164 B.
+- **Kein Produktcode geändert** — `altair/` außer `__init__.py` (Versionsnummer) unberührt.
 
 ## Was in dieser Runde dazukam (0.9.1 → 0.10.3)
 
@@ -207,9 +219,10 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
   wenn ein abgekoppelter Server gestartet wurde. Kosmetisch: das Verzeichnis ist Sekunden später
   löschbar, kein Datenverlust. Nicht als Bug verkaufen, aber auch nicht verschweigen.
 - **12B-Modell auf 12 GB VRAM** wurde nie gefahren — der Pitch nennt es als Zielgruppe, nicht als Messung.
-- **`docs/` steht nicht in der Paketliste** (`altair/paket.py: WHITELIST`): das README-Bild rendert auf
-  GitHub, im entpackten Zip zeigt der Verweis ins Leere. Bewusst so gelassen (Zip sonst ~88 KB größer);
-  in `notes-0.11.1.md` offen benannt.
+- **`docs/` steht nicht in der Paketliste** (`altair/paket.py: WHITELIST`): das entpackte Zip enthält
+  kein `docs/`, das README-Bild kommt dort also nur über die (seit 0.12.1 absolute) URL aus dem Netz.
+  Auf GitHub und PyPI rendert es, offline im Zip bleibt die Stelle leer. Bewusst so gelassen
+  (Zip sonst ~88 KB größer); in `notes-0.11.1.md` offen benannt.
 - **Kein Test deckt die Startkarte/`<details>`-Klappe des Dashboards ab** (`test_web.py` prüft sonst
   HTML-Merkmale wie die Schmal-Regel). Wer dort umbaut, merkt einen Verlust erst im Browser.
 
