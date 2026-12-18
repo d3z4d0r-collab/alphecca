@@ -197,7 +197,7 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
   einem eigenen Chat, nie im privaten DM des Eigentümers.
 - **PyPI** (`altair-agent`) ist seit 0.12.0 veröffentlicht — per API-Token (Repo-Secret
   `PYPI_API_TOKEN`), nicht per Trusted Publishing/OIDC wie in #9 ursprünglich geplant
-  (Entscheidung des Eigentümers,siehe Kommentar in #9).
+  (Entscheidung des Eigentümers, siehe Kommentar in #9).
 - **PyInstaller-Exe meldet gelegentlich `Failed to remove temporary directory`** beim Beenden,
   wenn ein abgekoppelter Server gestartet wurde. Kosmetisch: das Verzeichnis ist Sekunden später
   löschbar, kein Datenverlust. Nicht als Bug verkaufen, aber auch nicht verschweigen.
