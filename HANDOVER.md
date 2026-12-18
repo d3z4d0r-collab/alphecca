@@ -1,4 +1,4 @@
-# Übergabe: Stand 0.12.1 (2026-12-18)
+# Übergabe: Stand 1.0.0 (2026-12-18)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -7,30 +7,34 @@ aktualisiert — sonst ist der nächste Leser auf Vermutungen angewiesen.
 
 ## Umbenennung (18.12.2026): altair → alphecca
 
-Das Projekt heißt jetzt **alphecca** — PyPI `alphecca`, Kommando `alphecca`, Repository
-`https://github.com/d3z4d0r-collab/alphecca` (GitHub leitet die alte Adresse weiter). Im
-Arbeitsordner einer Instanz, die noch die alte Herkunft hat:
-`git remote set-url origin https://github.com/d3z4d0r-collab/alphecca.git`. Die letzte Fassung
-unter dem alten Namen ist `altair-agent` 0.13.0 (nur ein Hinweis, kein Code); alle Angaben zu
-0.13.0 und früher in diesem Dokument sind Historie und meinen den alten Namen. Der PAT in der
-Umgebung der Pflege-Instanz heißt weiterhin `ALTAIR_GH_PAT` (Name aus der altair-Zeit).
+Das Projekt heißt jetzt **alphecca** — PyPI-Paket `alphecca`, Kommando `alphecca`, Import
+`alphecca`, Repository `https://github.com/d3z4d0r-collab/alphecca` (GitHub leitet die alte
+Adresse `d3z4d0r-collab/altair` weiter). Die Pflege-Instanz heißt jetzt **alphecca Repo-Pflege**;
+in ihrer Umgebung steht `GITHUB_REPO=d3z4d0r-collab/alphecca`, der GitHub-Token heißt dort
+weiterhin `ALTAIR_GH_PAT` (Name aus der altair-Zeit, Wert unverändert). Ihr Arbeitsordner kann
+noch einen alten Remote haben: `git remote set-url origin
+https://github.com/d3z4d0r-collab/alphecca.git`.
+
+Die letzte Fassung unter dem alten Namen ist `altair-agent` 0.13.0 (nur ein Hinweis in der
+Beschreibung, kein Code). Alle Angaben zu 0.13.0 und früher in diesem Dokument sind Historie und
+meinen den alten Namen samt alter Anhänge (`altair.exe`, `altair-0.12.1.zip` usw.).
 
 ## Wer pflegt
 
-Dieses Repo pflegt die **Hermes-Cloud-Instanz „altair Repo-Pflege"** (`cmwcyt1l…`, 30-Minuten-Cron
+Dieses Repo pflegt die **Hermes-Cloud-Instanz „alphecca Repo-Pflege"** (`cmwcyt1l…`, 30-Minuten-Cron
 auf Issues und Pull Requests, Dashboard `sublime-vice-3597--dash`). Der lokale Hermes-Cron
-`3c3f64184022` auf `H:/Agent/apps/altair-repo` ist **abgeschaltet** (pausiert, nicht gelöscht) — zwei
-Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Instanz dieses Nutzers ist gelöscht
-(Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo auf GitHub.
-Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
+`3c3f64184022` auf `H:/Agent/apps/alphecca-repo` ist **abgeschaltet** (pausiert, nicht gelöscht) —
+zwei Pfleger am selben Repo wären ein Konflikt. Die lokale Windows-Installation dieses Nutzers ist
+gelöscht (Datenordner, Modelle, Vorgängerbaum); es gibt nur noch diese Arbeitskopie und das Repo
+auf GitHub. Verbindliche Regeln für jeden Agenten stehen in `AGENTS.md`.
 
 **Nachtrag 14.12.2026 (korrigiert) — der Cron läuft, er darf nur nichts schreiben.** Der erste Befund
 an diesem Abend war falsch, und zwar an einer Stelle, die man leicht für einen Beweis hält: das
 Nutzungsprotokoll der Organisation zeigte über 24 Stunden **0 Anfragen** — die Läufe der Instanz
 erscheinen dort aber gar nicht. Der echte Zeuge ist die Lauf-Historie der Instanz: Routine
-`altair-repo-pflege`, Takt 30 Minuten, Status **ON**, heute **Läufe 1–49 von 08:52 bis 17:43 UTC,
-alle `SUCCEEDED`**, jeder Bericht in die Inbox der Instanz („nichts zu tun, Stand verifiziert,
-`git pull` → `45d34c0`").
+`altair-repo-pflege` (Kürzel aus der altair-Zeit), Takt 30 Minuten, Status **ON**, am 14.12.
+**Läufe 1–49 von 08:52 bis 17:43 UTC, alle `SUCCEEDED`**, jeder Bericht in die Inbox der Instanz
+(„nichts zu tun, Stand verifiziert, `git pull` → `45d34c0`").
 
 Was wirklich kaputt war:
 
@@ -38,44 +42,51 @@ Was wirklich kaputt war:
   `gateway_state: draining` bei `gateway_running: true`, `active_agents: 3`, `gateway_drainable:
   false` — `agents(action='status')` meldete trotzdem `HEALTHY`. Behoben durch `agent(restart)`
   um 18:22 UTC; danach `gateway_state: running`, `active_agents: 0`, Lauf 49 wieder grün.
-- **Die Instanz hat keinen Schreib-Token.** In ihrer Umgebung ist `GITHUB_REPO` gesetzt,
-  `GITHUB_TOKEN` nicht — in jedem Bericht steht „GitHub REST (anonym)“. Folge: sie kann lesen
-  (Issues, PRs, Releases), aber **nicht pushen, nicht kommentieren, keinen PR öffnen**. Genau
-  deshalb ist Issue #3 trotz 49 Läufen ohne Antwort geblieben.
-- **Die Routine hat keinen Release-Auftrag.** Ihr Ablauf ist „maximal ein Fix pro bestätigtem
-  Issue“; „Release 0.11.0“ stand nur in dieser Übergabe. Release 0.11.0 ist deshalb von der lokalen
-  Arbeitskopie aus gemacht worden (siehe Ist-Stand).
-
-Beides ist seit dem Abend des 14.12.2026 abgehakt: der **fein granulierte PAT** liegt in der
-Umgebung der Instanz (`ALTAIR_GH_PAT` und `~/.git-credentials`; Trockenlauf-Push grün, Wert wurde
-nie ausgegeben, nur die Länge geprüft) und die Release-Pflicht steht in `PFLEGE.md`. Issue #3 ist
-daraufhin geschlossen worden (Begründung im Issue-Thread). Die Instanz ist damit Pfleger, nicht
-mehr nur Prüfer; der lokale Cron bleibt pausiert.
+- **Die Instanz hatte keinen Schreib-Token.** In ihrer Umgebung stand `GITHUB_REPO`, `GITHUB_TOKEN`
+  nicht — in jedem Bericht stand „GitHub REST (anonym)". Seit dem Abend des 14.12.2026 liegt der
+  **fein granulierte PAT** in der Umgebung der Instanz (`ALTAIR_GH_PAT` und `~/.git-credentials`;
+  Trockenlauf-Push grün, Wert nie ausgegeben, nur die Länge geprüft).
+- **Die Routine hatte keinen Release-Auftrag.** Ihr Ablauf ist „maximal ein Fix pro bestätigtem
+  Issue"; die Release-Pflicht steht seit 14.12. in `PFLEGE.md` (seit 18.12. samt PyPI-Schritt).
 
 ## Ist-Stand
 
 | | |
 |---|---|
-| Version | **0.12.1** (`Latest`, 18.12.2026) — 0.12.0, 0.11.1, 0.11.0 und 0.10.3 bleiben als Vorversionen stehen |
-| Commit / Tag | `d6078c6` / `v0.12.1` (0.12.0 war `2215aa3` / `v0.12.0`) |
-| Exe | `altair.exe`, 10.768.873 B, `sha256 594980671ca599b2df87ea565e925a6e0223da17d17cea59bb6055e26f46f32d` |
-| Zip | `altair-0.12.1.zip`, 149.567 B, `sha256 3b09070a649b24be0506da267d4897b9ab9dc17e288e031cf2ac4689d2511231` |
-| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 118.254s`, windows-latest, Python 3.13.17) |
-| PyPI | **`altair-agent` 0.12.1 veröffentlicht** (18.12.2026; 0.12.0 war der erste Upload) — `pip install altair-agent`; Publish-Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo) |
-| `master` nach dem Release | seit `v0.12.1` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v0.12.1..HEAD`: Änderungen an `altair/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.0.0** (`Latest`, 18.12.2026) — Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 (letzter Release unter altem Namen, nur Hinweis) |
+| Commit / Tag | `9f35143` / `v1.0.0` (0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.768.763 B, `sha256 f227d236bf39b96dceddeed749bf6b2597636df4dbac622516f1d232be7a6c92` |
+| Zip | `alphecca-1.0.0.zip`, 150.748 B, `sha256 4c2658efe5431e9b43236890f5463c04fd352a79fb3bcb1a83da01a80363cc2e` |
+| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 115.339s`, windows-latest, Python 3.13.17) |
+| PyPI | **`alphecca` 1.0.0 veröffentlicht** (18.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.0.0` nur diese Übergabe — kein Produktcode. Maßstab bleibt `git diff --stat v1.0.0..HEAD`: Änderungen an `alphecca/` ⇒ Release fällig, nur `*.md`/`.gitignore` ⇒ nicht. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
-(„Prüfsummen und Größen"). `altair.exe version` meldet
-laut Rauchtest im CI-Lauf `altair 0.12.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält
-50 Dateien, `altair/__init__.py` darin sagt `0.12.1`. PyPI: `GET
-https://pypi.org/pypi/altair-agent/0.12.1/json` → Version 0.12.1, `info.description` enthält die
-absolute Screenshot-URL; in einer frischen venv installiert `pip install altair-agent==0.12.1`
-nur `altair-agent` + pip (keine Abhängigkeiten), `altair version` meldet dort
-`altair 0.12.1 | Python 3.14.9 | Linux 6.12.119-fly` (gemessen auf der Pflege-Instanz, nicht unter
-Windows). Suite direkt aus dem entpackten `altair-0.12.1.zip`: **194 Tests OK** (55,268 s, Linux,
-`env -u ALTAIR_HOME -u ALTAIR_BACKENDS -u ALTAIR_DB`), also gegen den Code, der wirklich im Release
-steckt — nicht gegen den Vorgänger.
+(„Prüfsummen und Größen"). `alphecca.exe version` meldet laut Rauchtest im CI-Lauf
+`alphecca 1.0.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 50 Dateien,
+`alphecca/__init__.py` darin sagt `1.0.0`. PyPI: `GET https://pypi.org/pypi/alphecca/1.0.0/json`
+→ Version 1.0.0, `info.description` enthält den englischen Kopf und die absolute Screenshot-URL
+(`raw.githubusercontent.com/d3z4d0r-collab/alphecca/...`); in einer frischen Windows-venv
+installiert `pip install alphecca==1.0.0` nur `alphecca` + pip (keine Abhängigkeiten),
+`alphecca version` meldet dort `alphecca 1.0.0 | Python 3.14.9 | Windows 11`.
+`GET https://pypi.org/pypi/altair-agent/json` → letzte Fassung 0.13.0, `info.description` trägt
+den Umbenennungshinweis.
+
+## Was 1.0.0 gebracht hat (veröffentlicht 18.12.2026)
+
+**Umbenennung** (siehe oben) plus englischer Auftritt: Der README beginnt mit einem englischen
+Pitch-Absatz (context-frugal, 35-Token-Gedächtnisblock, „says no instead of inventing", Quittung
+je Turn), `pyproject`-`description` ist englisch, die Keywords sind von 6 auf 14 erweitert
+(local-llm, lm-studio, vllm, cli, low-vram, no-dependencies, telegram-bot, stdlib …).
+**Code gegenüber 0.12.1 unverändert**; neu sind nur Pfad- und Umgebungs-Umzug
+(`ALTAIR_*`-Variablen gelten weiter, solange `ALPHECCA_*` nicht gesetzt ist; der alte Datenordner
+`altair` bzw. `altair.sqlite` wird beim ersten Start umbenannt) und `notes-1.0.0.md`.
+
+## Was 0.13.0 gebracht hat (veröffentlicht 18.12.2026)
+
+Abschiedsrelease unter dem alten Namen: Hinweis im README („Umbenannt → alphecca") und
+`notes-0.13.0.md`, sonst nichts. 194 Tests OK.
 
 ## Was 0.12.0 gebracht hat
 
@@ -229,7 +240,7 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
   wenn ein abgekoppelter Server gestartet wurde. Kosmetisch: das Verzeichnis ist Sekunden später
   löschbar, kein Datenverlust. Nicht als Bug verkaufen, aber auch nicht verschweigen.
 - **12B-Modell auf 12 GB VRAM** wurde nie gefahren — der Pitch nennt es als Zielgruppe, nicht als Messung.
-- **`docs/` steht nicht in der Paketliste** (`altair/paket.py: WHITELIST`): das entpackte Zip enthält
+- **`docs/` steht nicht in der Paketliste** (`alphecca/paket.py: WHITELIST`): das entpackte Zip enthält
   kein `docs/`, das README-Bild kommt dort also nur über die (seit 0.12.1 absolute) URL aus dem Netz.
   Auf GitHub und PyPI rendert es, offline im Zip bleibt die Stelle leer. Bewusst so gelassen
   (Zip sonst ~88 KB größer); in `notes-0.11.1.md` offen benannt.
@@ -238,8 +249,9 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
 
 ## Regeln, die beim Pflegen gelten (aus Erfahrung, nicht aus Vorsicht)
 
-- **Vor jedem Release:** `env -u ALTAIR_HOME -u ALTAIR_BACKENDS -u ALTAIR_DB python -m unittest
-  discover -s altair/tests -t .` — ein im Shell exportiertes `ALTAIR_BACKENDS` lässt `test_bilder`
+- **Vor jedem Release:** `env -u ALPHECCA_HOME -u ALPHECCA_BACKENDS -u ALPHECCA_DB -u ALTAIR_HOME
+  -u ALTAIR_BACKENDS -u ALTAIR_DB python -m unittest discover -s alphecca/tests -t .` — ein im
+  Shell exportiertes `ALPHECCA_BACKENDS`/`ALTAIR_BACKENDS` lässt `test_bilder`
   mit „Backend 'tot' steht nicht in backends.json" scheitern. Das sieht nach Codefehler aus, ist
   ein Umgebungsleck.
 - **Kein Force-Push, kein Tag-Verschieben.** Was nach dem Veröffentlichen noch geändert wird, ist
@@ -247,12 +259,12 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
 - **Release-Notizen nur per `--notes-file`** (Backticks in `--notes "…"` führen Shell-Kommandos aus).
 - **Assets nach dem Upload herunterladen und `sha256sum` gegen den lokalen Build prüfen.**
 - **Nichts Privates ins Paket:** keine LAN-IP, keine absoluten Benutzerpfade, keine Keys,
-  keine Datenbank. `python -m altair.paket` prüft das und bricht bei Fund ab.
+  keine Datenbank. `python -m alphecca.paket` prüft das und bricht bei Fund ab.
 - **Kein gebautes Exe/Zip im Repo** (Issue #5). Beides hängt nur am Release; die CI baut es aus
-  dem Tag. Ein eingechecktes Exe bleibt für immer auf seiner Bau-Fassung stehen — `altair.exe`
+  dem Tag. Ein eingechecktes Exe bleibt für immer auf seiner Bau-Fassung stehen — `alphecca.exe`
   lag als 0.10.3 im Repo, während der Code 0.11.0 war (`sha256 65c340d6…` = Release-Asset
   `v0.10.3`, gemessen 15.12.2026). Seit `a1d671f` wird es nicht mehr nachgezogen, weil die CI
-  nichts committet. `.gitignore` deckt `*.exe` und `altair-*.zip` ab.
+  nichts committet. `.gitignore` deckt `*.exe` und `alphecca-*.zip` ab.
 - **Kein Modell mitliefern.** Nutzer bringen ihr Backend mit; das Embedding-Modell lädt erst auf
   Wunsch. Marktversprechen: klein, prüfbar, kein Fremdkonto.
 - **Zahlen im Marketing nicht hartkodieren**, wenn sie vom Build abhängen (Zip-Größe ändert sich
