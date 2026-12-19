@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.0.0 (2026-12-18)
+# Übergabe: Stand 1.0.1 (2026-12-19)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -53,25 +53,42 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.0.0** (`Latest`, 18.12.2026) — Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 (letzter Release unter altem Namen, nur Hinweis) |
-| Commit / Tag | `9f35143` / `v1.0.0` (0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.768.763 B, `sha256 f227d236bf39b96dceddeed749bf6b2597636df4dbac622516f1d232be7a6c92` |
-| Zip | `alphecca-1.0.0.zip`, 150.748 B, `sha256 4c2658efe5431e9b43236890f5463c04fd352a79fb3bcb1a83da01a80363cc2e` |
-| Tests | **194**, grün im Release-Lauf (`Ran 194 tests in 115.339s`, windows-latest, Python 3.13.17); auf `master` danach **199** grün (18.12.2026, Linux, `Ran 199 tests in 55.222s`, inkl. `test_umzug.py`), mit `test_startkarte_und_rezept_klappe` **200** (18.12.2026, Linux, `Ran 200 tests in 55.745s`) |
-| PyPI | **`alphecca` 1.0.0 veröffentlicht** (18.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.0.0` **kein Produktcode, aber ein Test**: `alphecca/tests/test_umzug.py` (5 Prüfungen für den Datenumzug `altair` → `alphecca`), dazu alte `altair-*.zip` aus dem Baum entfernt, `.gitignore` und diese Übergabe. Maßstab bleibt `git diff --stat v1.0.0..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht. Reine **Test**-Ergänzungen ändern zwar das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien** — das Release-Zip von 1.0.0 hatte 50), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.0.1** (`Latest`, 19.12.2026) — neue Beschreibung im README/`pyproject`, kein Produktcode; 1.0.0 (18.12.2026) war die Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 |
+| Commit / Tag | `6b033a0` / `v1.0.1` (1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.769.075 B, `sha256 1e229e26bf0d03568b2de5b391f113edebc9dac46b232451d30fc925d634437b` |
+| Zip | `alphecca-1.0.1.zip`, 153.226 B, `sha256 ac74d91d4924d942b119c959c93509e417b4f14873fb13b01b32c272368e9f4a` |
+| Tests | **200**, grün im Release-Lauf (`Ran 200 tests in 115.105s`, windows-latest, Python 3.13.17) |
+| PyPI | **`alphecca` 1.0.1 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.0.1` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.0.1..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
-Die Zeilen Exe/Zip sind am 18.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
+Die Zeilen Exe/Zip sind am 19.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
 („Prüfsummen und Größen"). `alphecca.exe version` meldet laut Rauchtest im CI-Lauf
-`alphecca 1.0.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 50 Dateien,
-`alphecca/__init__.py` darin sagt `1.0.0`. PyPI: `GET https://pypi.org/pypi/alphecca/1.0.0/json`
-→ Version 1.0.0, `info.description` enthält den englischen Kopf und die absolute Screenshot-URL
-(`raw.githubusercontent.com/d3z4d0r-collab/alphecca/...`); in einer frischen Windows-venv
-installiert `pip install alphecca==1.0.0` nur `alphecca` + pip (keine Abhängigkeiten),
-`alphecca version` meldet dort `alphecca 1.0.0 | Python 3.14.9 | Windows 11`.
-`GET https://pypi.org/pypi/altair-agent/json` → letzte Fassung 0.13.0, `info.description` trägt
-den Umbenennungshinweis.
+`alphecca 1.0.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
+`alphecca/__init__.py` darin sagt `1.0.1`. PyPI: `GET https://pypi.org/pypi/alphecca/json` →
+`info.version` 1.0.1, `info.summary` = „Agent for the LLM you already run (llama.cpp, Ollama,
+LM Studio): stdlib Python only, no bundled model, ~35 tokens of memory per turn.",
+`info.description` beginnt mit „An agent that fits the context window your model actually has.";
+die alten Zahlen (`85 KB`, `2 100`, `69 Tests`, `0.5.0`, `Testversion`) kommen in `description`
+nicht mehr vor (am 19.12.2026 geprüft). `GET https://pypi.org/pypi/altair-agent/json` → letzte
+Fassung 0.13.0, `info.description` trägt den Umbenennungshinweis.
+
+## Was 1.0.1 gebracht hat (veröffentlicht 19.12.2026)
+
+Beschreibung neu, Code unverändert (nur `__version__`). Anlass: die PyPI-Beschreibung las sich wie
+ein Datenblatt („Context-frugal LLM agent for your own backend … stdlib-only … refuses instead of
+inventing"), und das README trug noch Zahlen aus 0.5-Zeiten.
+
+- Englischer Kopf: „An agent that fits the context window your model actually has." plus drei
+  kurze Abschnitte (Was es tut, warum, was man bekommt) — Nutzen zuerst, Aufzählung danach.
+- `pyproject`-`description` neu: „Agent for the LLM you already run (llama.cpp, Ollama, LM Studio):
+  stdlib Python only, no bundled model, ~35 tokens of memory per turn."
+- Veraltete Zahlen ersetzt (gemessen): `~85 KB`/`2 100 Zeilen` → rund 260 KB Quelltext, 5 925
+  Zeilen ohne Tests; `69 Tests` → 200; Beispielausgabe `alphecca-0.4.0.zip` (26 Dateien, 43 KB)
+  → `alphecca-1.0.1.zip` (51 Dateien, 149 KB); „Stand 0.5.0" → 1.0.0; „Testversion, keine 1.0"
+  raus, die Tabelle der Grenzen bleibt.
+- PR #35, vom lokalen Hermes auf Eigentümerauftrag („die Beschreibung geht so") — die
+  Pflege-Instanz hatte dafür keinen Auftrag, weil kein Issue vorlag.
 
 ## Was 1.0.0 gebracht hat (veröffentlicht 18.12.2026)
 
