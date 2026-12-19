@@ -85,8 +85,10 @@ Fakt im selben Slot setzt die alten auf `status='ersetzt'` + `ersetzt_durch=<id>
 `block`/`_zeilen`/`nachruesten` lesen nur `aktiv`). Migration ergänzt `slot`, `status`,
 `ersetzt_durch`. Die Dublette-Prüfung sieht nur aktive Fakten und verwirft einen neuen Wert im
 selben Slot nicht mehr (Beruf/Alter!) — `_wert_tokens` trennt Duplikat von Ablösung. `memory list`
-zählt aktive und markiert ersetzte; Dashboard zeigt aktive. **Bewusst offen** (eigenes Issue):
-Präferenz-Konflikte („gern Kaffee" / „keinen Kaffee mehr") und Stufe 2 (Verdichten per Modell).
+zählt aktive und markiert ersetzte; Dashboard zeigt aktive. **Bewusst offen, jetzt getrackt** in
+Issue #43: Präferenz-Konflikte („gern Kaffee" / „keinen Kaffee mehr") und Stufe 2 (Verdichten per
+Modell). Am 19.12.2026 gegen `master` nachgestellt: beide Präferenzsätze stehen weiter mit
+`status='aktiv'` (Slot `NULL`) im Block, „Wohnort" löst dagegen auf.
 7 neue Tests, 207 gesamt.
 
 ## Was 1.0.2 gebracht hat (veröffentlicht 19.12.2026)
