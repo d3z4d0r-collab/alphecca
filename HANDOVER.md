@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.0.2 (2026-12-19)
+# Übergabe: Stand 1.1.0 (2026-12-19)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -53,27 +53,41 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.0.2** (`Latest`, 19.12.2026) — Beispieldaten neutralisiert (Alex/Bremen), kein Verhalten; 1.0.1 (19.12.2026) neue Beschreibung; 1.0.0 (18.12.2026) Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 |
-| Commit / Tag | `58b0e22` / `v1.0.2` (1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.766.957 B, `sha256 74d9c7e226d403634261b4ba0e2b617aabc25b90bc1fa1031ea84b60a33dad75` |
-| Zip | `alphecca-1.0.2.zip`, 153.274 B, `sha256 77a1f670ea40baeb7d054b69703e6e0be99652a75f573b2502c3c4c3db6b719d` |
-| Tests | **200**, grün im Release-Lauf (`Ran 200 tests in 117.046s`, windows-latest, Python 3.13.17) |
-| PyPI | **`alphecca` 1.0.2 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.0.2` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.0.2..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.1.0** (`Latest`, 19.12.2026) — Gedächtnis: funktionale Slots (Name/Alter/Wohnort/Beruf) mit `status='ersetzt'` statt Widerspruch (Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
+| Commit / Tag | `fe2c2f6` / `v1.1.0` (1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.770.522 B, `sha256 a779406d51abbf1f207456e82c8ddae543c32ceb73e326c3030e1b0169a7a75b` |
+| Zip | `alphecca-1.1.0.zip`, 155.436 B, `sha256 af29b1511490f6f0f84f41e577af6f3e6f31e55da5fdf71fda9502e7091dc3d9` |
+| Tests | **207**, grün im Release-Lauf (`Ran 207 tests in 118.025s`, windows-latest, Python 3.13.17) |
+| PyPI | **`alphecca` 1.1.0 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.1.0` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.1.0..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 19.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
 („Prüfsummen und Größen"). `alphecca.exe version` meldet laut Rauchtest im CI-Lauf
-`alphecca 1.0.2 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
-`alphecca/__init__.py` darin sagt `1.0.2`. PyPI: `GET https://pypi.org/pypi/alphecca/1.0.2/json`
-→ `info.version` 1.0.2, kein `Kassel`/`Sohn` mehr in `description`, `D3ZZ` nur in `info.author`
-und `LICENSE`; Wheel/sdist heruntergeladen und sha256 gegen `urls[].digests.sha256` geprüft.
+`alphecca 1.1.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
+`alphecca/__init__.py` darin sagt `1.1.0`. PyPI: `GET https://pypi.org/pypi/alphecca/1.1.0/json`
+→ `info.version` 1.1.0; `pip install alphecca==1.1.0` in frischer venv nachgestellt: `ablegen`
+„ich wohne in Bremen" → „ich wohne in Hamburg" ergibt `[(1,'Wohnort','ersetzt',2,…), (2,'Wohnort','aktiv',None,…)]`,
+`block()` liefert nur `'ich wohne in Hamburg'`.
 `info.summary` = „Agent for the LLM you already run (llama.cpp, Ollama,
 LM Studio): stdlib Python only, no bundled model, ~35 tokens of memory per turn.",
 `info.description` beginnt mit „An agent that fits the context window your model actually has.";
 die alten Zahlen (`85 KB`, `2 100`, `69 Tests`, `0.5.0`, `Testversion`) kommen in `description`
 nicht mehr vor (am 19.12.2026 geprüft). `GET https://pypi.org/pypi/altair-agent/json` → letzte
 Fassung 0.13.0, `info.description` trägt den Umbenennungshinweis.
+
+## Was 1.1.0 gebracht hat (veröffentlicht 19.12.2026)
+
+**Gedächtnis löst Widersprüche auf** (Issue #40, PR #41). Vorher koexistierten „ich wohne in
+Bremen" und „ich wohne in Hamburg" im Block, weil `ablegen` nur exakte Dublette und ≥75 %
+Wortüberdeckung kannte. Jetzt: `FUNKTIONALE_SLOTS = ("Name", "Alter", "Wohnort", "Beruf")`, neuer
+Fakt im selben Slot setzt die alten auf `status='ersetzt'` + `ersetzt_durch=<id>` (kein DELETE;
+`block`/`_zeilen`/`nachruesten` lesen nur `aktiv`). Migration ergänzt `slot`, `status`,
+`ersetzt_durch`. Die Dublette-Prüfung sieht nur aktive Fakten und verwirft einen neuen Wert im
+selben Slot nicht mehr (Beruf/Alter!) — `_wert_tokens` trennt Duplikat von Ablösung. `memory list`
+zählt aktive und markiert ersetzte; Dashboard zeigt aktive. **Bewusst offen** (eigenes Issue):
+Präferenz-Konflikte („gern Kaffee" / „keinen Kaffee mehr") und Stufe 2 (Verdichten per Modell).
+7 neue Tests, 207 gesamt.
 
 ## Was 1.0.2 gebracht hat (veröffentlicht 19.12.2026)
 
