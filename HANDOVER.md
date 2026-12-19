@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.1.0 (2026-12-19)
+# Übergabe: Stand 1.1.1 (2026-12-19)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
