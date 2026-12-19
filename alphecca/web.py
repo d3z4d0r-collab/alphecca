@@ -875,9 +875,10 @@ def _fakten(conn, chat_id: Optional[str] = None) -> list:
     vektoren.stand(conn)                      # Tabelle anlegen, bevor sie abgefragt wird
     roh = conn.execute(
         "select n.id, n.text, n.bereich, n.chat_id, "
-        "(select count(*) from vektoren v where v.notiz_id = n.id) from notizen n order by n.id")
+        "(select count(*) from vektoren v where v.notiz_id = n.id), n.status "
+        "from notizen n where n.status='aktiv' order by n.id")
     fakten = []
-    for nid, text, bereich, chat, vek in roh:
+    for nid, text, bereich, chat, vek, _status in roh:
         if bereich != "global" and chat_id and chat != chat_id:
             continue
         fakten.append({"id": nid, "text": text, "bereich": bereich,

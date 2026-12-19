@@ -94,6 +94,44 @@ def fakten_aus(text: str) -> List[str]:
     return gefunden
 
 
+# Kategorien, von denen es genau einen Wert gibt: „wohne in Bremen" gilt nicht mehr, sobald
+# „wohne in Hamburg" fällt. Sammlungen (Vorliebe, Essen/Trinken, Hobby …) stehen hier absichtlich
+# nicht: „gern Pizza" und „gern Pasta" sind kein Widerspruch.
+FUNKTIONALE_SLOTS: Tuple[str, ...] = ("Name", "Alter", "Wohnort", "Beruf")
+
+
+def slot_von(text: str) -> Optional[str]:
+    """Slot eines Fakts — oder None, wenn mehrere Werte nebeneinander gelten dürfen.
+
+    `fakten_aus` schreibt die Kategorie vorn dran („Wohnort: ich wohne in Bremen"). Ein freier
+    Text — etwa der Werkzeugaufruf `notiz_speichern` mit „ich wohne in Bremen" — wird gegen die
+    Muster geprüft, damit derselbe Fakt denselben Slot trifft.
+    """
+    t = (text or "").strip()
+    kopf, trenner, rest = t.partition(":")
+    if trenner and rest.strip() and kopf.strip() in FUNKTIONALE_SLOTS:
+        return kopf.strip()
+    for muster, art in FAKT_MUSTER:
+        if art in FUNKTIONALE_SLOTS and muster.search(t):
+            return art
+    return None
+
+
+def _wert_tokens(text: str) -> frozenset:
+    """Wörter, die den Wert tragen — ohne Kategorie-Präfix und ohne Füllwörter.
+
+    Damit unterscheidet `ablegen` ein Duplikat („Name: ich heiße Alex" / „ich heiße Alex")
+    von einem neuen Wert im selben Slot („… Alex" / „… Tom"); Zahlen zählen mit, sonst wäre
+    „ich bin 41 Jahre" gleich „ich bin 42 Jahre".
+    """
+    t = (text or "").strip()
+    kopf, trenner, rest = t.partition(":")
+    if trenner and kopf.strip() in FUNKTIONALE_SLOTS:
+        t = rest
+    fuelle = STOPP | {"in", "im", "am", "als", "bei", "bin", "ist", "mein", "meine"}
+    return frozenset(w for w in re.findall(r"[\wäöüß]+", t.lower()) if w not in fuelle)
+
+
 def relevanz(note: str, prompt: str) -> float:
     """Wie gut passt eine Notiz zur Frage? Stichwort-Überlappung, plus kleiner Frische-Bonus."""
     w_frage = _woerter(prompt)
@@ -112,6 +150,12 @@ def _tabelle(conn: sqlite3.Connection) -> None:
     spalten = {r[1] for r in conn.execute("pragma table_info(notizen)")}
     if "bereich" not in spalten:                     # Migration alter Installationen
         conn.execute("alter table notizen add column bereich text default 'chat'")
+    if "slot" not in spalten:
+        conn.execute("alter table notizen add column slot text")
+    if "status" not in spalten:
+        conn.execute("alter table notizen add column status text not null default 'aktiv'")
+    if "ersetzt_durch" not in spalten:
+        conn.execute("alter table notizen add column ersetzt_durch integer")
     conn.execute("create index if not exists idx_notizen_chat on notizen(chat_id, id)")
 
 
@@ -137,19 +181,36 @@ def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "c
     if not text:
         return False
     bereits = conn.execute(
-        "select 1 from notizen where text=? and bereich=? and (chat_id=? or bereich='global') "
-        "limit 1", (text[:500], bereich, chat_id)).fetchone()
+        "select 1 from notizen where text=? and bereich=? and status='aktiv' "
+        "and (chat_id=? or bereich='global') limit 1", (text[:500], bereich, chat_id)).fetchone()
     if bereits:
         return False
     # Sinngemäße Doppel: derselbe Fakt in anderer Formulierung kostet bei jedem Turn Tokens.
+    # Nur aktive: ein ersetzter Fakt („wohne in Bremen", ersetzt durch Hamburg) darf wieder
+    # aufgenommen werden, wenn er erneut fällt.
+    slot = slot_von(text)
     for (anderer,) in conn.execute(
-            "select text from notizen where chat_id=? or bereich='global' order by id desc limit 200",
-            (chat_id,)):
-        if _enthaelt_aehnliches(text, anderer):
-            return False
+            "select text from notizen where status='aktiv' and (chat_id=? or bereich='global') "
+            "order by id desc limit 200", (chat_id,)):
+        if not _enthaelt_aehnliches(text, anderer):
+            continue
+        # Gleicher Slot, anderer Wert („… als Bäcker" / „… als Koch"): das ist kein Duplikat,
+        # sondern eine Ablösung — der alte Fakt wird unten als ersetzt markiert.
+        if slot and slot_von(anderer) == slot and _wert_tokens(text) != _wert_tokens(anderer):
+            continue
+        return False
     jetzt = time.time()
-    cur = conn.execute("insert into notizen (chat_id, text, ts, bereich) values (?,?,?,?)",
-                       (chat_id, text[:500], jetzt, bereich))
+    cur = conn.execute(
+        "insert into notizen (chat_id, text, ts, bereich, slot, status) values (?,?,?,?,?,'aktiv')",
+        (chat_id, text[:500], jetzt, bereich, slot))
+    neu_id = int(cur.lastrowid or 0)
+    if slot:
+        # Ein Slot trägt genau einen Wert: Der alte Fakt wird nicht gelöscht, sondern als
+        # ersetzt markiert (Audit bleibt), und zählt nicht mehr zum Gedächtnisblock.
+        conn.execute(
+            "update notizen set status='ersetzt', ersetzt_durch=? "
+            "where slot=? and status='aktiv' and id<>? and (chat_id=? or bereich='global')",
+            (neu_id, slot, neu_id, chat_id))
     if einbetter:
         vektor = vektoren.einbetten([text], einbetter.get("basis", ""),
                                     einbetter.get("modell", ""))
@@ -171,7 +232,7 @@ def nachruesten(conn: sqlite3.Connection, einbetter: Dict[str, Any], max_n: int 
     parameter = ((modell, max_n) if modell else (max_n,))
     fehlend = list(conn.execute(
         "select n.id, n.text from notizen n left join vektoren v on v.notiz_id = n.id "
-        f"where {bedingung} order by n.id desc limit ?", parameter))
+        f"where n.status='aktiv' and ({bedingung}) order by n.id desc limit ?", parameter))
     if not fehlend:
         return 0
     vektoren_liste = vektoren.einbetten([t for _, t in fehlend], einbetter.get("basis", ""),
@@ -197,8 +258,8 @@ def loeschen(conn: sqlite3.Connection, notiz_id: int) -> int:
 def _zeilen(conn: sqlite3.Connection, chat_id: str) -> List[str]:
     """Alle Notizen, die diesen Chat betreffen: globale plus die eigenen."""
     return [r[0] for r in conn.execute(
-        "select text from notizen where bereich='global' or chat_id=? order by id desc",
-        (chat_id,))]
+        "select text from notizen where status='aktiv' and (bereich='global' or chat_id=?) "
+        "order by id desc", (chat_id,))]
 
 
 def block(conn: sqlite3.Connection, chat_id: str, prompt: str, max_zeichen: int,
@@ -212,8 +273,8 @@ def block(conn: sqlite3.Connection, chat_id: str, prompt: str, max_zeichen: int,
     if max_zeichen <= 0:
         return ""
     zeilen = list(conn.execute(
-        "select id, text from notizen where bereich='global' or chat_id=? order by id desc",
-        (chat_id,)))
+        "select id, text from notizen where status='aktiv' and (bereich='global' or chat_id=?) "
+        "order by id desc", (chat_id,)))
     if not zeilen:
         return ""
 

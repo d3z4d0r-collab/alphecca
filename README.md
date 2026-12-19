@@ -464,7 +464,7 @@ ist er es nicht.
 [DATEN]     %LOCALAPPDATA%\alphecca (beschreibbar)
 ```
 
-Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 200 Tests am 18.12.2026),
+Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 207 Tests am 19.12.2026),
 und derselbe Turn gegen dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur: ok" — Windows
 spricht über die LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über `localhost`.
 
@@ -657,12 +657,14 @@ Diese Liste steht offen da — nichts davon wird versteckt:
 
 ## Stand
 
-`1.0.2` (19.12.2026) — Beispieldaten neutralisiert, sonst 1.0.1 (neue Beschreibung) und 1.0.0
-(18.12.2026, Umbenennung von `altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
+`1.1.0` (19.12.2026) — das Gedächtnis löst Widersprüche auf: Fakten mit genau einem Wert (Name,
+Alter, Wohnort, Beruf) ersetzen einander, ersetzte bleiben fürs Audit in der Datenbank. Davor 1.0.2
+(Beispieldaten neutralisiert), 1.0.1 (neue Beschreibung) und 1.0.0 (18.12.2026, Umbenennung von
+`altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
 Backend-Erkennung mit Budget und Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
 Verlauf, Gedächtnis samt Vektoren auf eigenem Embedding-Endpunkt, Werkzeugrunde, Erststart-Assistent
 (bring your own Backend), Dashboard (`alphecca serve`), Bildupload/Vision, ComfyUI-Anbindung,
-Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **200 Tests ohne Netz** — grün auf
+Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **207 Tests ohne Netz** — grün auf
 Windows 3.13 (CI-Lauf) und Linux 3.14.
 
 Offen ist, was in der Tabelle oben steht: ein Live-Lauf der Telegram-Bridge mit eigenem Bot-Token,

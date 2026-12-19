@@ -249,16 +249,19 @@ def cmd_memory(args) -> int:
             vektoren.stand(conn)             # legt die Tabelle an, bevor sie abgefragt wird
             zeilen = list(conn.execute(
                 "select n.id, n.text, n.bereich, n.chat_id, "
-                "(select count(*) from vektoren v where v.notiz_id = n.id) "
+                "(select count(*) from vektoren v where v.notiz_id = n.id), "
+                "n.status, n.ersetzt_durch "
                 "from notizen n order by n.id"))
             stand = vektoren.stand(conn)
         finally:
             conn.close()
-        print(f"{len(zeilen)} Fakt(en) — {stand['vektoren']} eingebettet "
+        aktiv = sum(1 for z in zeilen if z[5] == "aktiv")
+        print(f"{len(zeilen)} Fakt(en), {aktiv} aktiv — {stand['vektoren']} eingebettet "
               f"({stand['dim']} Dimensionen, {stand['modell'] or '-'})")
-        for nid, text, bereich, chat_id, vek in zeilen:
+        for nid, text, bereich, chat_id, vek, status, ersetzt_durch in zeilen:
             herkunft = "global" if bereich == "global" else f"chat:{chat_id}"
-            print(f"  #{nid:<4} [{'V' if vek else ' '}] {herkunft:<14} {text[:90]}")
+            marke = "" if status == "aktiv" else f"  (ersetzt durch #{ersetzt_durch})"
+            print(f"  #{nid:<4} [{'V' if vek else ' '}] {herkunft:<14} {text[:90]}{marke}")
         if not zeilen:
             print("  (nichts — Fakten entstehen im Gespräch: 'ich heiße …', 'ich esse gern …')")
         return 0
