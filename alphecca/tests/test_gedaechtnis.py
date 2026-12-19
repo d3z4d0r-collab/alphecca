@@ -164,5 +164,83 @@ class ErkennungTest(unittest.TestCase):
         self.assertEqual(vektoren.anzahl(verbindung), 0)
 
 
+class SlotUndStatusTest(unittest.TestCase):
+    """Widersprüche: ein Slot trägt genau einen Wert. Der alte Fakt bleibt fürs Audit stehen,
+    zählt aber nicht mehr zum Block (Issue #40)."""
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(self.conn)
+
+    def _zeilen(self):
+        return list(self.conn.execute(
+            "select id, text, slot, status, ersetzt_durch from notizen order by id"))
+
+    def test_wohnort_ersetzt_alten_fakt(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Bremen", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Hamburg", "c1", "global"))
+        alt, neu = self._zeilen()
+        self.assertEqual((alt[2], neu[2]), ("Wohnort", "Wohnort"))
+        self.assertEqual(alt[3], "ersetzt")
+        self.assertEqual(alt[4], neu[0], "ersetzt_durch muss auf den neuen Fakt zeigen")
+        self.assertEqual(neu[3], "aktiv")
+        block = gedaechtnis.block(self.conn, "c1", "Wo wohne ich?", 600)
+        self.assertIn("Hamburg", block)
+        self.assertNotIn("Bremen", block)
+
+    def test_kategorie_praefix_und_freier_text_treffen_denselben_slot(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Wohnort: ich wohne in Bremen", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Hamburg", "c1", "global"))
+        self.assertEqual([z[2] for z in self._zeilen()], ["Wohnort", "Wohnort"])
+        self.assertEqual(self._zeilen()[0][3], "ersetzt")
+
+    def test_name_alter_beruf_ebenso(self):
+        for alt, neu, feld in (("Name: ich heiße Alex", "Name: ich heiße Tom", "Name"),
+                               ("Alter: ich bin 41 Jahre", "Alter: ich bin 42 Jahre", "Alter"),
+                               ("Beruf: ich arbeite als Bäcker", "Beruf: ich arbeite als Koch", "Beruf")):
+            with self.subTest(feld=feld):
+                conn = sqlite3.connect(":memory:")
+                gedaechtnis._tabelle(conn)
+                self.assertTrue(gedaechtnis.ablegen(conn, alt, "c1", "global"))
+                self.assertTrue(gedaechtnis.ablegen(conn, neu, "c1", "global"))
+                zeilen = list(conn.execute("select slot, status from notizen order by id"))
+                self.assertEqual(zeilen, [(feld, "ersetzt"), (feld, "aktiv")])
+
+    def test_sammlung_bleibt_mehrfach(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Vorliebe: ich mag Pizza", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Vorliebe: ich mag Pasta", "c1", "global"))
+        zeilen = self._zeilen()
+        self.assertEqual([z[3] for z in zeilen], ["aktiv", "aktiv"])
+        self.assertIsNone(zeilen[0][2], "Sammlungen haben keinen Slot")
+        block = gedaechtnis.block(self.conn, "c1", "Was mag ich?", 600)
+        self.assertIn("Pizza", block)
+        self.assertIn("Pasta", block)
+
+    def test_ersetzter_fakt_kann_zurueckkommen(self):
+        gedaechtnis.ablegen(self.conn, "ich wohne in Bremen", "c1", "global")
+        gedaechtnis.ablegen(self.conn, "ich wohne in Hamburg", "c1", "global")
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Bremen", "c1", "global"))
+        self.assertEqual([z[3] for z in self._zeilen()], ["ersetzt", "ersetzt", "aktiv"])
+        self.assertIn("Bremen", gedaechtnis.block(self.conn, "c1", "Wo wohne ich?", 600))
+        self.assertNotIn("Hamburg", gedaechtnis.block(self.conn, "c1", "Wo wohne ich?", 600))
+
+    def test_gleicher_fakt_bleibt_duplikat(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Name: ich heiße Alex", "c1", "global"))
+        self.assertFalse(gedaechtnis.ablegen(self.conn, "Name: ich heiße Alex", "c1", "global"))
+        self.assertEqual(len(self._zeilen()), 1)
+
+    def test_migration_alter_datenbank(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("create table notizen (id integer primary key autoincrement, "
+                     "chat_id text not null, text text not null, ts real not null)")
+        conn.execute("insert into notizen (chat_id, text, ts) values ('c1', 'ich mag Ananas', 0.0)")
+        gedaechtnis._tabelle(conn)
+        spalten = {r[1] for r in conn.execute("pragma table_info(notizen)")}
+        for name in ("bereich", "slot", "status", "ersetzt_durch"):
+            self.assertIn(name, spalten)
+        self.assertEqual(conn.execute("select status from notizen").fetchone()[0], "aktiv")
+        self.assertIn("Ananas", gedaechtnis.block(conn, "c1", "Was mag ich?", 600))
+
+
 if __name__ == "__main__":
     unittest.main()
