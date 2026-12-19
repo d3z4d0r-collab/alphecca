@@ -77,13 +77,13 @@ Fassung 0.13.0, `info.description` trägt den Umbenennungshinweis.
 
 ## Was 1.0.2 gebracht hat (veröffentlicht 19.12.2026)
 
-**Beispieldaten neutralisiert**, kein Verhalten geändert (nur `__version__`). Anlass: der Eigentümer
-fragte, ob im öffentlichen Paket etwas von ihm steht — es stand: Stadt in der README-Tabelle,
-„Schach mit meinem Sohn", und `D3ZZ` in einem Code-Kommentar und in Test-Fixtures (die Tests liegen
-im Zip; sie laufen auch in der sdist). Ersetzt durch `Alex`, `Bremen`, „Kochen am Wochenende"
-(README, `ANKUENDIGUNG.md`, `alphecca/gedaechtnis.py`, `test_gedaechtnis`/`test_vektoren`/`test_cli`).
-`D3ZZ` bleibt nur in `LICENSE` und `pyproject`-`authors` — die Autorenzeile, so gewollt.
-README-Abschnitt „Stand" dabei von 1.0.0 auf 1.0.2 gezogen. 200 Tests grün, PR #37.
+**Beispieldaten neutralisiert**, kein Verhalten geändert (nur `__version__`). Die Beispiele im
+README (Stadt, „Schach mit meinem Sohn") und die Test-Fixtures (`D3ZZ`) waren **synthetisch** — der
+Eigentümer hielt sie beim Lesen für echte Angaben und fragte nach; ein fremder Leser kann das auch.
+Deshalb ersetzt durch neutrale Demo-Daten (`Alex`, `Bremen`, „Kochen am Wochenende"; README,
+`ANKUENDIGUNG.md`, `alphecca/gedaechtnis.py`, `test_gedaechtnis`/`test_vektoren`/`test_cli`).
+`D3ZZ` bleibt in `LICENSE` und `pyproject`-`authors` — das ist der gewollte Spitzname als
+Autorenzeile. README-Abschnitt „Stand" dabei von 1.0.0 auf 1.0.2 gezogen. 200 Tests grün, PR #37.
 
 ## Was 1.0.1 gebracht hat (veröffentlicht 19.12.2026)
 
