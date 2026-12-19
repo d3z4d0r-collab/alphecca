@@ -53,28 +53,57 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.1.0** (`Latest`, 19.12.2026) — Gedächtnis: funktionale Slots (Name/Alter/Wohnort/Beruf) mit `status='ersetzt'` statt Widerspruch (Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
-| Commit / Tag | `fe2c2f6` / `v1.1.0` (1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.770.522 B, `sha256 a779406d51abbf1f207456e82c8ddae543c32ceb73e326c3030e1b0169a7a75b` |
-| Zip | `alphecca-1.1.0.zip`, 155.436 B, `sha256 af29b1511490f6f0f84f41e577af6f3e6f31e55da5fdf71fda9502e7091dc3d9` |
-| Tests | **207**, grün im Release-Lauf (`Ran 207 tests in 118.025s`, windows-latest, Python 3.13.17) |
-| PyPI | **`alphecca` 1.1.0 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.1.0` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.1.0..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.1.1** (`Latest`, 19.12.2026) — Gedächtnis: Präferenz-Widersprüche lösen auf („gern Kaffee" / „keinen Kaffee mehr", Issue #43, Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
+| Commit / Tag | `ed5cc9a` / `v1.1.1` (1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.771.989 B, `sha256 6984b529c87f617a3f9632b7174b40411d424f26edfa9a8822681a7d341bea7e` |
+| Zip | `alphecca-1.1.1.zip`, 157.169 B, `sha256 0503d04492b3d9b024a87515340927a33a3f7721ca7bca06f8aa50cf035f2b13` |
+| Tests | **214**, grün im Release-Lauf (`Ran 214 tests in 115.275s`, windows-latest, Python 3.13.17) |
+| PyPI | **`alphecca` 1.1.1 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.1.1` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.1.1..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 19.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
-(„Prüfsummen und Größen"). `alphecca.exe version` meldet laut Rauchtest im CI-Lauf
-`alphecca 1.1.0 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
-`alphecca/__init__.py` darin sagt `1.1.0`. PyPI: `GET https://pypi.org/pypi/alphecca/1.1.0/json`
-→ `info.version` 1.1.0; `pip install alphecca==1.1.0` in frischer venv nachgestellt: `ablegen`
-„ich wohne in Bremen" → „ich wohne in Hamburg" ergibt `[(1,'Wohnort','ersetzt',2,…), (2,'Wohnort','aktiv',None,…)]`,
-`block()` liefert nur `'ich wohne in Hamburg'`.
+(„Prüfsummen und Größen", Run `50515913010`) überein. `alphecca.exe version` meldet laut Rauchtest
+im CI-Lauf `alphecca 1.1.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
+`alphecca/__init__.py` darin sagt `1.1.1`. PyPI: `GET https://pypi.org/pypi/alphecca/1.1.1/json`
+→ `info.version` 1.1.1 mit `alphecca-1.1.1-py3-none-any.whl` (108.062 B) und
+`alphecca-1.1.1.tar.gz` (121.334 B); `pip install alphecca==1.1.1` in frischer venv nachgestellt:
+`ablegen` „ich trinke gern Kaffee" → „ich trinke keinen Kaffee mehr" ergibt
+`[(1,None,'ersetzt',2), (2,None,'aktiv',None)]`, `block()` liefert nur `'ich trinke keinen Kaffee mehr'`,
+`fakten_aus('ich trinke keinen Kaffee mehr')` → `['Gewohnheit: ich trinke keinen Kaffee mehr']`.
 `info.summary` = „Agent for the LLM you already run (llama.cpp, Ollama,
 LM Studio): stdlib Python only, no bundled model, ~35 tokens of memory per turn.",
 `info.description` beginnt mit „An agent that fits the context window your model actually has.";
 die alten Zahlen (`85 KB`, `2 100`, `69 Tests`, `0.5.0`, `Testversion`) kommen in `description`
-nicht mehr vor (am 19.12.2026 geprüft). `GET https://pypi.org/pypi/altair-agent/json` → letzte
-Fassung 0.13.0, `info.description` trägt den Umbenennungshinweis.
+nicht mehr vor (am 19.12.2026 geprüft). **Nachtrag:** das Top-Level-`GET https://pypi.org/pypi/alphecca/json`
+zeigte kurz nach dem Upload noch `1.1.0` als `info.version` (Cache), während `/1.1.1/json` und die
+Dateien schon da waren — beim Prüfen die versionsspezifische URL nehmen.
+`GET https://pypi.org/pypi/altair-agent/json` → letzte Fassung 0.13.0, `info.description` trägt den
+Umbenennungshinweis.
+
+## Was 1.1.1 gebracht hat (veröffentlicht 19.12.2026)
+
+**Präferenz-Widersprüche lösen auf** (Issue #43, Teil 1, PR #45). Nach 1.1.0 lösten `Name`, `Alter`,
+`Wohnort`, `Beruf` Widersprüche auf — Präferenzen nicht: „ich trinke gern Kaffee" und danach
+„ich trinke keinen Kaffee mehr" standen beide im Block. Neu:
+
+- `gedaechtnis.praeferenz(text)` → `(Gegenstand, verneint)`. Verb, Umstandswort („morgens"),
+  Verneinung und Füllwörter zählen nicht zum Gegenstand; verglichen wird als **Menge**, damit
+  „Kaffee mit Milch" den Gegenstand „Kaffee" trifft (Teilmenge).
+- `ablegen`: gleicher Gegenstand + **gleiche** Aussage = Duplikat (wie bisher), gleicher Gegenstand +
+  **umgekehrte** Aussage = Widerspruch → alter Fakt `status='ersetzt'`, `ersetzt_durch=<id>`, kein
+  `DELETE`.
+- Das `Gewohnheit`-Muster nimmt den **Gegenstand** mit (vorher: „Gewohnheit: ich trinke keinen"),
+  der Zusatz ist optional, damit „ich rauche nicht" erkannt bleibt; `esse/isst` fällt jetzt auch
+  darunter („ich esse kein Fleisch").
+- Präferenzen bekommen weiterhin **keinen** funktionalen Slot (`slot` bleibt `NULL`): „gern Pizza"
+  und „gern Pasta" gelten nebeneinander, ebenso „gern Kaffee" und „gern Tee".
+- **Grenze:** erkannt wird die Menge der Inhaltswörter, nicht die Bedeutung — „gern Ananas auf
+  Pizza" und „kein Zucker" treffen sich nicht. 7 neue Tests, 214 gesamt.
+
+Am 19.12.2026 vor dem Fix reproduziert (neue Testklasse gegen `alphecca/gedaechtnis.py` aus `e1f14b2`):
+5 von 7 Tests rot (`'aktiv' != 'ersetzt'`, `'Kaffee' not found in 'Gewohnheit: ich trinke keinen'`);
+danach `Ran 214 tests … OK` und `[SAUBER] 51 Dateien geprüft`.
 
 ## Was 1.1.0 gebracht hat (veröffentlicht 19.12.2026)
 
@@ -85,10 +114,11 @@ Fakt im selben Slot setzt die alten auf `status='ersetzt'` + `ersetzt_durch=<id>
 `block`/`_zeilen`/`nachruesten` lesen nur `aktiv`). Migration ergänzt `slot`, `status`,
 `ersetzt_durch`. Die Dublette-Prüfung sieht nur aktive Fakten und verwirft einen neuen Wert im
 selben Slot nicht mehr (Beruf/Alter!) — `_wert_tokens` trennt Duplikat von Ablösung. `memory list`
-zählt aktive und markiert ersetzte; Dashboard zeigt aktive. **Bewusst offen, jetzt getrackt** in
-Issue #43: Präferenz-Konflikte („gern Kaffee" / „keinen Kaffee mehr") und Stufe 2 (Verdichten per
-Modell). Am 19.12.2026 gegen `master` nachgestellt: beide Präferenzsätze stehen weiter mit
-`status='aktiv'` (Slot `NULL`) im Block, „Wohnort" löst dagegen auf.
+zählt aktive und markiert ersetzte; Dashboard zeigt aktive. **Teil 1 der damals offenen Punkte ist
+mit 1.1.1 erledigt** (Präferenz-Konflikte, Issue #43); offen bleibt dort nur **Stufe 2** (Verdichten
+per Modell). Am 19.12.2026 gegen `master` nachgestellt: beide Präferenzsätze stehen weiter mit
+`status='aktiv'` (Slot `NULL`) im Block, „Wohnort" löst dagegen auf — für Präferenzen gilt seit
+1.1.1 dieselbe Auflösung (siehe oben).
 7 neue Tests, 207 gesamt.
 
 ## Was 1.0.2 gebracht hat (veröffentlicht 19.12.2026)
@@ -325,6 +355,12 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
 Ein Issue mit einem echten Nutzerbericht ist mehr wert als ein neues Feature. Ohne Meldung:
 `alphecca doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
 Tester hängen bleiben — dort zuerst nachschärfen.
+
+**#43 „Präferenz-Widersprüche" ist mit 1.1.1 zur Hälfte erledigt** — Präferenz-Konflikte lösen auf
+(Teil 1, PR #45, oben belegt). Offen bleibt **Teil 2, Stufe 2 (Verdichten mehrerer Fakten zu einem
+Slot per Modell)**: das kostet Tokens pro Turn und braucht ein Backend. Vorgabe des Eigentümers
+(19.12.2026): **kein LLM-Aufruf im Routinebetrieb** — Verdichten nur auf Befehl, und erst ab einer
+Größe, ab der es sich lohnt (>50 Fakten). Das Issue bleibt dafür offen.
 
 **#13 „Vision einlösen" ist erledigt** — Issue am 18.12.2026 als `completed` geschlossen, Vision
 ging als Eingabe mit **0.12.0** live (`alphecca/vision.py`, `@bild:`-Marker, Dashboard-Upload,
