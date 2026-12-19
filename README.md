@@ -599,8 +599,8 @@ Gemessenes Verhalten (qwen3-embed-0.6b + Gemma-4-26B, lokal):
 | Frage | gefunden | Weg |
 |---|---|---|
 | „Was esse ich gern?" | Ananas auf Pizza | Stichwort + Vektor |
-| „In welcher Stadt lebe ich?" | Kassel | Vektor (kein gemeinsames Wort) |
-| „Womit beschäftige ich mich gern?" | Schach mit meinem Sohn | Vektor |
+| „In welcher Stadt lebe ich?" | Bremen | Vektor (kein gemeinsames Wort) |
+| „Womit beschäftige ich mich gern?" | Kochen am Wochenende | Vektor |
 | „Erklär mir Bitcoins" | nichts | — |
 
 ## Erweitern
@@ -657,7 +657,8 @@ Diese Liste steht offen da — nichts davon wird versteckt:
 
 ## Stand
 
-`1.0.0` (18.12.2026) — Umbenennung von `altair`; davor 0.13.0 unter dem alten Namen. Enthalten:
+`1.0.2` (19.12.2026) — Beispieldaten neutralisiert, sonst 1.0.1 (neue Beschreibung) und 1.0.0
+(18.12.2026, Umbenennung von `altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
 Backend-Erkennung mit Budget und Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
 Verlauf, Gedächtnis samt Vektoren auf eigenem Embedding-Endpunkt, Werkzeugrunde, Erststart-Assistent
 (bring your own Backend), Dashboard (`alphecca serve`), Bildupload/Vision, ComfyUI-Anbindung,

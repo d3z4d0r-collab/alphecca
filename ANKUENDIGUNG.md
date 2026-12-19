@@ -25,8 +25,8 @@ Gemessen an qwen3-embed-0.6b und einem Gemma-4-26B, beide lokal:
 | Frage | gefunden | Weg |
 |---|---|---|
 | „Was esse ich gern?" | Ananas auf Pizza | Stichwort + Vektor |
-| „In welcher Stadt lebe ich?" | Kassel | **nur Vektor** (kein gemeinsames Wort) |
-| „Womit beschäftige ich mich gern?" | Schach mit meinem Sohn | **nur Vektor** |
+| „In welcher Stadt lebe ich?" | Bremen | **nur Vektor** (kein gemeinsames Wort) |
+| „Womit beschäftige ich mich gern?" | Kochen am Wochenende | **nur Vektor** |
 | „Erklär mir Bitcoins" | nichts | — |
 
 Die Schwelle ist gemessen, nicht geraten: ohne Query-Instruktion überlappen Treffer (ab 0,367) und
@@ -109,7 +109,7 @@ no-dependencies  comfyui  self-hosted  german
 >
 > Was ihn von „noch ein Wrapper" unterscheidet:
 >
-> **Er erinnert sich — mit Vektoren, auf deiner Maschine.** „Ich heiße D3ZZ, wohne in Kassel, esse
+> **Er erinnert sich — mit Vektoren, auf deiner Maschine.** „Ich heiße Alex, wohne in Bremen, esse
 > gern Ananas auf Pizza" → drei Fakten, eingebettet über `/v1/embeddings` deines eigenen Backends.
 > Danach findet „In welcher Stadt lebe ich?" die Antwort, obwohl kein Wort übereinstimmt. Kein
 > Cloud-Dienst, kein Abo. Ohne Embedding-Endpunkt arbeitet es mit Stichwörtern und sagt das auch.

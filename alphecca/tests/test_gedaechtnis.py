@@ -18,7 +18,7 @@ from alphecca import gedaechtnis, vektoren
 
 class FaktErkennungTest(unittest.TestCase):
     def test_name_wird_erkannt(self):
-        fakten = gedaechtnis.fakten_aus("Hallo, ich heiße D3ZZ und baue Software.")
+        fakten = gedaechtnis.fakten_aus("Hallo, ich heiße Alex und baue Software.")
         self.assertTrue(any(f.startswith("Name:") for f in fakten), fakten)
 
     def test_mehrere_fakten_in_einer_nachricht(self):
@@ -70,24 +70,24 @@ class SpeicherTest(unittest.TestCase):
     def test_fakt_ueberlebt_gekuerzten_verlauf(self):
         """Der Kern: nach 30 Turns ist der Verlauf weg, der Fakt nicht."""
         chat = self._chat()
-        chat.fakten_merken("c1", "Ich heiße D3ZZ und wohne in Kassel.")
+        chat.fakten_merken("c1", "Ich heiße Alex und wohne in Bremen.")
         for i in range(30):
             chat._speichern("c1", "user", f"Belanglose Nachricht Nummer {i}")
             chat._speichern("c1", "assistant", f"Antwort Nummer {i}")
         # Verlauf ist auf wenige Turns gekürzt:
         verlauf = chat.verlauf("c1", 4)
         self.assertLessEqual(len(verlauf), 8)
-        self.assertFalse(any("D3ZZ" in z["content"] for z in verlauf),
+        self.assertFalse(any("Alex" in z["content"] for z in verlauf),
                          "Testaufbau falsch: der Fakt liegt noch im Verlauf")
         # Gedächtnis liefert ihn trotzdem:
         block = chat.gedaechtnis("c1", 600, "Wie heiße ich?")
-        self.assertIn("D3ZZ", block)
+        self.assertIn("Alex", block)
 
     def test_fakt_gilt_in_anderem_chat(self):
         chat = self._chat()
-        chat.fakten_merken("c1", "Ich heiße D3ZZ.")
+        chat.fakten_merken("c1", "Ich heiße Alex.")
         block = chat.gedaechtnis("c2", 600, "Wie heiße ich?")
-        self.assertIn("D3ZZ", block, "globale Fakten müssen auch im neuen Chat gelten")
+        self.assertIn("Alex", block, "globale Fakten müssen auch im neuen Chat gelten")
 
     def test_deckel_wird_eingehalten(self):
         chat = self._chat()
@@ -98,10 +98,10 @@ class SpeicherTest(unittest.TestCase):
 
     def test_keine_doppelten_fakten(self):
         chat = self._chat()
-        self.assertEqual(chat.fakten_merken("c1", "Ich heiße D3ZZ."), 1)
-        self.assertEqual(chat.fakten_merken("c1", "Ich heiße D3ZZ."), 0)
+        self.assertEqual(chat.fakten_merken("c1", "Ich heiße Alex."), 1)
+        self.assertEqual(chat.fakten_merken("c1", "Ich heiße Alex."), 0)
         block = chat.gedaechtnis("c1", 600, "Name?")
-        self.assertEqual(block.count("D3ZZ"), 1)
+        self.assertEqual(block.count("Alex"), 1)
 
     def test_irrelevantes_kostet_keine_tokens(self):
         chat = self._chat()
