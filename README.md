@@ -1,15 +1,24 @@
 # alphecca
 
-**English** — a context-frugal LLM agent for the backend you already run: ~85 KB, stdlib only,
-no bundled model, no dependencies. Built for 12B models on 12 GB VRAM, where every token of
-context counts: a 35-token memory block per turn, tools and history scaled to the window,
-honest refusals instead of guessed answers — and after every turn a receipt:
-`[TURN] 1 call | 322 in / 6 out | 0.00 ct`. It brings a chat CLI, a localhost dashboard, tool
-calls, a local vector memory (your own embeddings endpoint), image input and a Telegram bridge;
-works with llama.cpp, LM Studio, Ollama, vLLM or any OpenAI-compatible API.
-*Full docs below are in German. Until 0.13.0 this project was called altair.*
+**An agent that fits the context window your model actually has.** alphecca plugs into the LLM you
+already run — llama.cpp, LM Studio, Ollama, vLLM, any OpenAI-compatible API — and installs nothing
+on top: `pip install alphecca`, standard library only, no bundled model, no cloud account, no
+telemetry.
 
-**Ein kontext-sparsamer, erweiterbarer Agent in rund 85 KB, der kein Modell mitbringt.**
+Most agent frameworks spend more context on themselves than on your work. alphecca spends about
+35 tokens per turn on memory, scales tool schemas and history to the window the backend reports,
+and says *I can't check that* instead of making the answer up. After every turn it prints the bill:
+`[TURN] 1 call | 322 in / 6 out | 0.00 ct`
+
+That loop comes with a chat CLI, a localhost dashboard, tool calls, local vector memory on your
+own embeddings endpoint, image input and a Telegram bridge — about 6,000 lines of Python, zero
+dependencies. If it breaks, open an issue and paste the `[TURN]` line.
+
+*Full docs below are in German. Up to 0.13.0 this project was called altair.*
+
+---
+
+**Ein kontext-sparsamer, erweiterbarer Agent, der kein Modell mitbringt.**
 
 > **Bitte testen — gesucht sind Erfahrungen mit 12B-Modellen auf 12 GB VRAM.** Genau dort
 > zählt die Staffelung: ein 12B in Q4 belegt die Karte, das Fenster bleibt klein, und ein
@@ -50,7 +59,7 @@ Jeder Turn hat eine Quittung: `[TURN] 1 Aufruf(e) | 322 in / 6 out | 0.00 ct`
 
 Ein eingebautes Dashboard (`alphecca serve`, ohne Abhängigkeiten), kein Modelllader (dafür
 Ollama), kein Framework.
-Klebstoff zwischen deinem Modell und einem Chat: 2 100 Zeilen Python, nur Standardbibliothek.
+Klebstoff zwischen deinem Modell und einem Chat: rund 6 000 Zeilen Python, nur Standardbibliothek.
 
 ## Warum es das gibt
 
@@ -386,8 +395,8 @@ Verzeichnis kopiert — damit trufflehog nicht die privaten Dateien des Entwickl
 gescannt. Befund ⇒ Abbruch:
 
 ```
-[TRUFFLEHOG] 26 Dateien gescannt, kein Geheimnis gefunden
-[OK] alphecca-0.4.0.zip — 26 Dateien, 43 KB
+[TRUFFLEHOG] 51 Dateien gescannt, kein Geheimnis gefunden
+[OK] alphecca-1.0.1.zip — 51 Dateien, 149 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
@@ -455,9 +464,9 @@ ist er es nicht.
 [DATEN]     %LOCALAPPDATA%\alphecca (beschreibbar)
 ```
 
-Belegt auf beiden Systemen: 69 Tests grün (Linux 3.14, Windows 3.13), und derselbe Turn gegen
-dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur: ok" — Windows spricht über die
-LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über `localhost`.
+Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 200 Tests am 18.12.2026),
+und derselbe Turn gegen dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur: ok" — Windows
+spricht über die LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über `localhost`.
 
 ## Bilder
 
@@ -624,7 +633,7 @@ die Stelle, an der kleine Agenten groß und langsam werden.
 
 ## Was es (noch) nicht kann — ehrlich
 
-Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
+Diese Liste steht offen da — nichts davon wird versteckt:
 
 | Grenze | Stand |
 |---|---|
@@ -648,11 +657,13 @@ Diese Liste ist der Grund, warum es eine Testversion ist und keine 1.0:
 
 ## Stand
 
-`0.5.0` — Backend-Erkennung, Budget/Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
-Verlauf, Gedächtnis, Werkzeugrunde (Deckel 3), Erststart-Assistent (bring your own Backend),
-Bilder über lokale ComfyUI, Bildwunsch-Erklärung ohne Quelle, Paketprüfung (Muster + trufflehog),
-Windows- und Linux-Starter, **69 Tests ohne Netz** — grün auf Linux 3.14 und Windows 3.13.
+`1.0.0` (18.12.2026) — Umbenennung von `altair`; davor 0.13.0 unter dem alten Namen. Enthalten:
+Backend-Erkennung mit Budget und Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
+Verlauf, Gedächtnis samt Vektoren auf eigenem Embedding-Endpunkt, Werkzeugrunde, Erststart-Assistent
+(bring your own Backend), Dashboard (`alphecca serve`), Bildupload/Vision, ComfyUI-Anbindung,
+Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **200 Tests ohne Netz** — grün auf
+Windows 3.13 (CI-Lauf) und Linux 3.14.
 
-Es fehlt: Erststart-UI (die Doctor-Felder als Webformular), Verpackung (Embeddable Python +
-`Start.cmd` statt unsignierter onefile-EXE), und ein zweiter Bot-Token für den Live-Test der
-Bridge — **ein Token = ein Poller**, sonst konkurriert alphecca mit dem privaten Bot um Updates.
+Offen ist, was in der Tabelle oben steht: ein Live-Lauf der Telegram-Bridge mit eigenem Bot-Token,
+ein echter ComfyUI-Render und ein Embeddable-Python-Zip für Windows. **Ein Token = ein Poller** —
+ein Test der Bridge läuft in einem eigenen Chat, nie im privaten Bot.

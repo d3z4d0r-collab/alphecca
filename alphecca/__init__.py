@@ -11,4 +11,4 @@ for _name, _wert in list(_os.environ.items()):
     if _name.startswith("ALTAIR_"):
         _os.environ.setdefault("ALPHECCA_" + _name[len("ALTAIR_"):], _wert)
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
