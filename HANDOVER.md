@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.0.1 (2026-12-19)
+# Übergabe: Stand 1.0.2 (2026-12-19)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -53,25 +53,37 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.0.1** (`Latest`, 19.12.2026) — neue Beschreibung im README/`pyproject`, kein Produktcode; 1.0.0 (18.12.2026) war die Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 |
-| Commit / Tag | `6b033a0` / `v1.0.1` (1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.769.075 B, `sha256 1e229e26bf0d03568b2de5b391f113edebc9dac46b232451d30fc925d634437b` |
-| Zip | `alphecca-1.0.1.zip`, 153.226 B, `sha256 ac74d91d4924d942b119c959c93509e417b4f14873fb13b01b32c272368e9f4a` |
-| Tests | **200**, grün im Release-Lauf (`Ran 200 tests in 115.105s`, windows-latest, Python 3.13.17) |
-| PyPI | **`alphecca` 1.0.1 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.0.1` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.0.1..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.0.2** (`Latest`, 19.12.2026) — Beispieldaten neutralisiert (Alex/Bremen), kein Verhalten; 1.0.1 (19.12.2026) neue Beschreibung; 1.0.0 (18.12.2026) Umbenennung altair → alphecca; davor `altair-agent` 0.13.0 |
+| Commit / Tag | `58b0e22` / `v1.0.2` (1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.766.957 B, `sha256 74d9c7e226d403634261b4ba0e2b617aabc25b90bc1fa1031ea84b60a33dad75` |
+| Zip | `alphecca-1.0.2.zip`, 153.274 B, `sha256 77a1f670ea40baeb7d054b69703e6e0be99652a75f573b2502c3c4c3db6b719d` |
+| Tests | **200**, grün im Release-Lauf (`Ran 200 tests in 117.046s`, windows-latest, Python 3.13.17) |
+| PyPI | **`alphecca` 1.0.2 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.0.2` nur diese Übergabe. Maßstab bleibt `git diff --stat v1.0.2..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
 Die Zeilen Exe/Zip sind am 19.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
 („Prüfsummen und Größen"). `alphecca.exe version` meldet laut Rauchtest im CI-Lauf
-`alphecca 1.0.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
-`alphecca/__init__.py` darin sagt `1.0.1`. PyPI: `GET https://pypi.org/pypi/alphecca/json` →
-`info.version` 1.0.1, `info.summary` = „Agent for the LLM you already run (llama.cpp, Ollama,
+`alphecca 1.0.2 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
+`alphecca/__init__.py` darin sagt `1.0.2`. PyPI: `GET https://pypi.org/pypi/alphecca/1.0.2/json`
+→ `info.version` 1.0.2, kein `Kassel`/`Sohn` mehr in `description`, `D3ZZ` nur in `info.author`
+und `LICENSE`; Wheel/sdist heruntergeladen und sha256 gegen `urls[].digests.sha256` geprüft.
+`info.summary` = „Agent for the LLM you already run (llama.cpp, Ollama,
 LM Studio): stdlib Python only, no bundled model, ~35 tokens of memory per turn.",
 `info.description` beginnt mit „An agent that fits the context window your model actually has.";
 die alten Zahlen (`85 KB`, `2 100`, `69 Tests`, `0.5.0`, `Testversion`) kommen in `description`
 nicht mehr vor (am 19.12.2026 geprüft). `GET https://pypi.org/pypi/altair-agent/json` → letzte
 Fassung 0.13.0, `info.description` trägt den Umbenennungshinweis.
+
+## Was 1.0.2 gebracht hat (veröffentlicht 19.12.2026)
+
+**Beispieldaten neutralisiert**, kein Verhalten geändert (nur `__version__`). Anlass: der Eigentümer
+fragte, ob im öffentlichen Paket etwas von ihm steht — es stand: Stadt in der README-Tabelle,
+„Schach mit meinem Sohn", und `D3ZZ` in einem Code-Kommentar und in Test-Fixtures (die Tests liegen
+im Zip; sie laufen auch in der sdist). Ersetzt durch `Alex`, `Bremen`, „Kochen am Wochenende"
+(README, `ANKUENDIGUNG.md`, `alphecca/gedaechtnis.py`, `test_gedaechtnis`/`test_vektoren`/`test_cli`).
+`D3ZZ` bleibt nur in `LICENSE` und `pyproject`-`authors` — die Autorenzeile, so gewollt.
+README-Abschnitt „Stand" dabei von 1.0.0 auf 1.0.2 gezogen. 200 Tests grün, PR #37.
 
 ## Was 1.0.1 gebracht hat (veröffentlicht 19.12.2026)
 
