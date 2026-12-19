@@ -53,8 +53,15 @@ FAKT_MUSTER: List[Tuple[re.Pattern, str]] = [
                 r"rust|go|c\+\+|java|typescript)\b", re.I), "Sprache/Werkzeug"),
     (re.compile(r"\b(meine|mein)\s+(frau|mann|freundin|freund|hund|katze|kind|kinder|auto|"
                 r"projekt|firma|chef)\s+(heißt|ist)\s+([\wäöüß\- ]{2,40})", re.I), "Bezug"),
-    (re.compile(r"\bich (rauche|trinke)\s+(nicht|keinen|kein|keine)\b", re.I), "Gewohnheit"),
+    # „ich trinke keinen Kaffee mehr" muss den Gegenstand mitnehmen: ohne „Kaffee" ist der Fakt
+    # wertlos — und ein Präferenz-Widerspruch wäre gar nicht erkennbar (Issue #43). Der Zusatz
+    # ist optional, damit „ich rauche nicht" weiter erkannt wird.
+    (re.compile(r"\bich (esse|isst|rauche|trinke)\s+(nicht|keinen|keine|kein)"
+                r"(?:\s+([\wäöüß\- ]{2,50}))?", re.I), "Gewohnheit"),
 ]
+
+# Kategorien aus FAKT_MUSTER — für Texte, die mit „Essen/Trinken: …" beginnen.
+ALLE_ARTEN: frozenset = frozenset(art for _, art in FAKT_MUSTER)
 
 # Wörter, die bei der Relevanz nichts aussagen.
 STOPP = {
@@ -132,6 +139,59 @@ def _wert_tokens(text: str) -> frozenset:
     return frozenset(w for w in re.findall(r"[\wäöüß]+", t.lower()) if w not in fuelle)
 
 
+# Präferenzen sind kein funktionaler Slot wie der Wohnort: „gern Pizza" und „gern Pasta" gelten
+# nebeneinander. Aber derselbe Gegenstand mit umgekehrter Aussage („gern Kaffee" / „keinen Kaffee
+# mehr") ist ein Widerspruch — der alte Fakt wird `ersetzt`, statt beide Zeilen in den Block zu
+# legen (Issue #43).
+PRAEFERENZ_MARKER = re.compile(r"\b(gern|gerne|liebsten|mag|liebe|hasse|verabscheue|bevorzuge)\b",
+                               re.I)
+VERNEINUNG = re.compile(r"\b(nicht|kein|keine|keinen|keiner|keines|nie|niemals|hasse|"
+                        r"verabscheue)\b", re.I)
+PRAEFERENZ_VERB = re.compile(
+    r"\b(trinke|trinkt|esse|isst|rauche|raucht|mag|liebe|hasse|verabscheue|bevorzuge|spiele|"
+    r"spielt|h(ö|oe)re|h(ö|oe)rt|lese|schaue|fahre)\b", re.I)
+# Wörter, die den Gegenstand nicht tragen: Aussage, Verb, Umstandswort, Verneinung.
+PRAEFERENZ_FUELL = frozenset({
+    "gern", "gerne", "liebsten", "sehr", "total", "echt", "eigentlich", "immer", "oft",
+    "manchmal", "meistens", "morgens", "abends", "mittags", "nachts", "täglich", "taeglich",
+    "regelmäßig", "regelmaessig", "früher", "frueher", "mehr", "nicht", "kein", "keine",
+    "keinen", "keiner", "keines", "nie", "niemals", "trinke", "trinkt", "esse", "isst",
+    "rauche", "raucht", "mag", "liebe", "hasse", "verabscheue", "bevorzuge", "spiele", "spielt",
+    "höre", "hoere", "hört", "hoert", "lese", "schaue", "fahre", "mein", "meine", "meinen",
+    "meinem", "meiner", "am", "für", "fuer", "leben", "mit",
+})
+
+
+def _ohne_kategorie(text: str) -> str:
+    """Kategorie-Präfix abstreifen („Essen/Trinken: ich trinke gern Kaffee" → „ich trinke …")."""
+    t = (text or "").strip()
+    kopf, trenner, rest = t.partition(":")
+    if trenner and rest.strip() and kopf.strip() in ALLE_ARTEN:
+        return rest.strip()
+    return t
+
+
+def praeferenz(text: str) -> Optional[Tuple[frozenset, bool]]:
+    """Gegenstand und Aussage einer Vorliebe/Abneigung — oder None, wenn keine Präferenz.
+
+    „ich trinke gern Kaffee" → ({kaffee}, False), „ich trinke keinen Kaffee mehr" → ({kaffee}, True),
+    „ich trinke gern Tee" → ({tee}, False). Ohne Gegenstand („ich rauche nicht") → None.
+    """
+    t = _ohne_kategorie(text)
+    if not (PRAEFERENZ_MARKER.search(t) or (VERNEINUNG.search(t) and PRAEFERENZ_VERB.search(t))):
+        return None
+    gegenstand = frozenset(w for w in re.findall(r"[\wäöüß]{3,}", t.lower())
+                           if w not in STOPP and w not in PRAEFERENZ_FUELL)
+    if not gegenstand:
+        return None
+    return gegenstand, bool(VERNEINUNG.search(t))
+
+
+def _gleicher_gegenstand(a: frozenset, b: frozenset) -> bool:
+    """Derselbe Gegenstand? „Kaffee mit Milch" trifft „Kaffee" (Teilmenge), „Kaffee" nicht „Tee"."""
+    return bool(a & b) and (a <= b or b <= a)
+
+
 def relevanz(note: str, prompt: str) -> float:
     """Wie gut passt eine Notiz zur Frage? Stichwort-Überlappung, plus kleiner Frische-Bonus."""
     w_frage = _woerter(prompt)
@@ -189,9 +249,19 @@ def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "c
     # Nur aktive: ein ersetzter Fakt („wohne in Bremen", ersetzt durch Hamburg) darf wieder
     # aufgenommen werden, wenn er erneut fällt.
     slot = slot_von(text)
-    for (anderer,) in conn.execute(
-            "select text from notizen where status='aktiv' and (chat_id=? or bereich='global') "
+    praef = praeferenz(text)
+    zu_ersetzen: List[int] = []
+    for (anderer_id, anderer) in conn.execute(
+            "select id, text from notizen where status='aktiv' and (chat_id=? or bereich='global') "
             "order by id desc limit 200", (chat_id,)):
+        andere_praef = praeferenz(anderer)
+        if praef and andere_praef and _gleicher_gegenstand(praef[0], andere_praef[0]):
+            # Derselbe Gegenstand: gleiche Aussage = Duplikat (nichts tun), umgekehrte Aussage
+            # = Widerspruch (der alte Fakt wird unten als ersetzt markiert).
+            if praef[1] == andere_praef[1]:
+                return False
+            zu_ersetzen.append(int(anderer_id))
+            continue
         if not _enthaelt_aehnliches(text, anderer):
             continue
         # Gleicher Slot, anderer Wert („… als Bäcker" / „… als Koch"): das ist kein Duplikat,
@@ -211,6 +281,10 @@ def ablegen(conn: sqlite3.Connection, text: str, chat_id: str, bereich: str = "c
             "update notizen set status='ersetzt', ersetzt_durch=? "
             "where slot=? and status='aktiv' and id<>? and (chat_id=? or bereich='global')",
             (neu_id, slot, neu_id, chat_id))
+    if zu_ersetzen:
+        conn.executemany(
+            "update notizen set status='ersetzt', ersetzt_durch=? where id=? and status='aktiv'",
+            [(neu_id, i) for i in zu_ersetzen])
     if einbetter:
         vektor = vektoren.einbetten([text], einbetter.get("basis", ""),
                                     einbetter.get("modell", ""))

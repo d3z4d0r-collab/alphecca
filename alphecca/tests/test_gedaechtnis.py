@@ -242,5 +242,68 @@ class SlotUndStatusTest(unittest.TestCase):
         self.assertIn("Ananas", gedaechtnis.block(conn, "c1", "Was mag ich?", 600))
 
 
+class PraeferenzWiderspruchTest(unittest.TestCase):
+    """Präferenzen haben keinen funktionalen Slot („gern Pizza" und „gern Pasta" gelten
+    nebeneinander) — aber derselbe Gegenstand mit umgekehrter Aussage ist ein Widerspruch
+    (Issue #43): der alte Fakt wird `ersetzt` statt beide Zeilen in den Block zu legen."""
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(self.conn)
+
+    def _zeilen(self):
+        return list(self.conn.execute(
+            "select id, text, slot, status, ersetzt_durch from notizen order by id"))
+
+    def test_verneinte_praeferenz_ersetzt_die_bejahte(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke gern Kaffee", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke keinen Kaffee mehr", "c1",
+                                            "global"))
+        alt, neu = self._zeilen()
+        self.assertEqual(alt[3], "ersetzt")
+        self.assertEqual(alt[4], neu[0], "ersetzt_durch muss auf den neuen Fakt zeigen")
+        self.assertEqual(neu[3], "aktiv")
+        block = gedaechtnis.block(self.conn, "c1", "Was trinke ich?", 600)
+        self.assertIn("keinen Kaffee mehr", block)
+        self.assertNotIn("gern Kaffee", block, "der widersprochene Fakt darf nicht mehr im Block stehen")
+
+    def test_gegenstand_zaehlt_ueber_die_formulierung(self):
+        """„ich mag Kaffee nicht" und „ich trinke gern Kaffee" meinen denselben Gegenstand."""
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke gern Kaffee", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich mag Kaffee nicht", "c1", "global"))
+        self.assertEqual([z[3] for z in self._zeilen()], ["ersetzt", "aktiv"])
+
+    def test_kategorie_praefix_traegt_den_gegenstand_mit(self):
+        """Der echte Weg läuft über `fakten_aus` — dort steht „Essen/Trinken: …" davor."""
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Essen/Trinken: ich trinke gern Kaffee",
+                                            "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Gewohnheit: ich trinke keinen Kaffee mehr",
+                                            "c1", "global"))
+        self.assertEqual([z[3] for z in self._zeilen()], ["ersetzt", "aktiv"])
+
+    def test_verschiedene_praeferenzen_bleiben_beide(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke gern Kaffee", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke gern Tee", "c1", "global"))
+        zeilen = self._zeilen()
+        self.assertEqual([z[3] for z in zeilen], ["aktiv", "aktiv"])
+        self.assertIsNone(zeilen[0][2], "Präferenzen sind kein funktionaler Slot")
+
+    def test_gleiche_praeferenz_bleibt_duplikat(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich trinke gern Kaffee", "c1", "global"))
+        self.assertFalse(gedaechtnis.ablegen(self.conn, "ich mag Kaffee", "c1", "global"))
+        self.assertEqual(len(self._zeilen()), 1)
+
+    def test_gewohnheit_nimmt_den_gegenstand_mit(self):
+        """Vorher hieß der Fakt „ich trinke keinen" — ohne Gegenstand kein Widerspruch."""
+        self.assertIn("Kaffee", gedaechtnis.fakten_aus("ich trinke keinen Kaffee mehr")[0])
+        self.assertEqual(gedaechtnis.fakten_aus("ich rauche nicht"),
+                         ["Gewohnheit: ich rauche nicht"])
+
+    def test_wohnort_bleibt_funktionaler_slot(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Bremen", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "ich wohne in Hamburg", "c1", "global"))
+        self.assertEqual([z[2] for z in self._zeilen()], ["Wohnort", "Wohnort"])
+
+
 if __name__ == "__main__":
     unittest.main()
