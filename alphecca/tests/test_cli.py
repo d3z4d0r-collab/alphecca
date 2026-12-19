@@ -163,7 +163,7 @@ class CliTest(unittest.TestCase):
             conn.close()
 
     def test_memory_search_ohne_embeddings(self):
-        self.assertEqual(cli.main(["memory", "add", "--global", "ich wohne in Kassel"]), 0)
+        self.assertEqual(cli.main(["memory", "add", "--global", "ich wohne in Bremen"]), 0)
         self.assertEqual(cli.main(["memory", "search", "wo wohne ich?"]), 0)
 
     def test_memory_forget_unbekannt(self):

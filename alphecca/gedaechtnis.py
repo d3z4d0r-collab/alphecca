@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from alphecca import vektoren
 
 # Was ein Fakt ist: Aussagen über den Nutzer, die auch morgen noch stimmen.
-# Bewusst eng — „ich habe Hunger" ist kein Gedächtnis, „ich heiße D3ZZ" schon.
+# Bewusst eng — „ich habe Hunger" ist kein Gedächtnis, „ich heiße Alex" schon.
 FAKT_MUSTER: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\bich hei(ß|ss)e\s+([A-ZÄÖÜ][\wäöüß\- ]{1,30})", re.I), "Name"),
     (re.compile(r"\bmein name ist\s+([A-ZÄÖÜ][\wäöüß\- ]{1,30})", re.I), "Name"),
@@ -84,7 +84,7 @@ def fakten_aus(text: str) -> List[str]:
         satz = satz.strip()
         if not satz or len(satz) > 300:
             continue
-        if VERB_OHNE_ICH.match(satz):                 # "wohne in Kassel" -> "ich wohne in Kassel"
+        if VERB_OHNE_ICH.match(satz):                 # "wohne in Bremen" -> "ich wohne in Bremen"
             satz = "ich " + satz
         for muster, art in FAKT_MUSTER:
             for treffer in muster.finditer(satz):

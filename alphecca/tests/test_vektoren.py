@@ -170,16 +170,16 @@ class VektorTest(unittest.TestCase):
         from alphecca.chat import Chat
         chat = Chat("tot", db_pfad=self.home / "t.sqlite")
         self.assertIsNone(chat._einbetter)
-        chat.merken("c1", "Name: ich heiße D3ZZ")
-        self.assertIn("D3ZZ", chat.gedaechtnis("c1", 600, "Wie heiße ich?"))
+        chat.merken("c1", "Name: ich heiße Alex")
+        self.assertIn("Alex", chat.gedaechtnis("c1", 600, "Wie heiße ich?"))
 
     def test_kaputter_endpunkt_faellt_auf_stichwort_zurueck(self):
         self._konfig(mit_embedding=True)
         from alphecca.chat import Chat
         chat = Chat("tot", db_pfad=self.home / "t.sqlite")
         chat._einbetter = {"basis": "http://127.0.0.1:1/v1", "modell": "x", "schwelle": 0.5}
-        chat.merken("c1", "Name: ich heiße D3ZZ")
-        self.assertIn("D3ZZ", chat.gedaechtnis("c1", 600, "Wie heiße ich?"))
+        chat.merken("c1", "Name: ich heiße Alex")
+        self.assertIn("Alex", chat.gedaechtnis("c1", 600, "Wie heiße ich?"))
 
     def test_praefix_nur_fuer_modelle_die_ihn_kennen(self):
         """Die Query-Instruktion ist der Unterschied zwischen 0,34 Rauschen und 0,46 Rauschen."""
