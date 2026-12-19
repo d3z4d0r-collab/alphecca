@@ -1,6 +1,6 @@
 [project]
 name = "alphecca"
-description = "Context-frugal LLM agent for your own backend (llama.cpp, Ollama, LM Studio, OpenRouter): stdlib-only, no bundled model; refuses instead of inventing; token receipt every turn."
+description = "Agent for the LLM you already run (llama.cpp, Ollama, LM Studio): stdlib Python only, no bundled model, ~35 tokens of memory per turn."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
