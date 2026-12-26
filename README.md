@@ -396,7 +396,7 @@ gescannt. Befund ⇒ Abbruch:
 
 ```
 [TRUFFLEHOG] 51 Dateien gescannt, kein Geheimnis gefunden
-[OK] alphecca-1.1.1.zip — 51 Dateien, 152 KB
+[OK] alphecca-1.1.2.zip — 51 Dateien, 153 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
@@ -464,7 +464,7 @@ ist er es nicht.
 [DATEN]     %LOCALAPPDATA%\alphecca (beschreibbar)
 ```
 
-Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 215 Tests, zuletzt am
+Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 216 Tests, zuletzt am
 26.12.2026) und derselbe Turn gegen dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur:
 ok" — Windows spricht über die LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über
 `localhost`.
@@ -658,15 +658,17 @@ Diese Liste steht offen da — nichts davon wird versteckt:
 
 ## Stand
 
-`1.1.1` (19.12.2026) — das Gedächtnis löst Widersprüche auf: Fakten mit genau einem Wert (Name,
-Alter, Wohnort, Beruf) ersetzen einander, und seit 1.1.1 gilt das auch für Vorlieben („ich trinke
-keinen Kaffee mehr" ersetzt „ich trinke gern Kaffee"); ersetzte bleiben fürs Audit in der Datenbank.
-Davor 1.1.0, 1.0.2 (Beispieldaten neutralisiert), 1.0.1 (neue Beschreibung) und 1.0.0 (18.12.2026,
-Umbenennung von `altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
+`1.1.2` (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch dann, wenn noch keine
+`backends.json` da ist oder sie kaputt ist; vorher kam in genau diesem Fall nur die Fehlermeldung,
+also die eine Ausgabe, die bei „läuft nicht" nicht weiterhilft. `--json` bleibt dabei JSON (mit
+`fehler`-Feld). Davor 1.1.1 (Vorlieben lösen Widersprüche auf: „ich trinke keinen Kaffee mehr"
+ersetzt „ich trinke gern Kaffee"), 1.1.0 (Name, Alter, Wohnort, Beruf ersetzen einander), 1.0.2
+(Beispieldaten neutralisiert), 1.0.1 (neue Beschreibung) und 1.0.0 (18.12.2026, Umbenennung von
+`altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
 Backend-Erkennung mit Budget und Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
 Verlauf, Gedächtnis samt Vektoren auf eigenem Embedding-Endpunkt, Werkzeugrunde, Erststart-Assistent
 (bring your own Backend), Dashboard (`alphecca serve`), Bildupload/Vision, ComfyUI-Anbindung,
-Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **215 Tests ohne Netz** — grün auf
+Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **216 Tests ohne Netz** — grün auf
 Windows 3.13 (CI-Lauf) und Linux 3.14.
 
 Offen ist, was in der Tabelle oben steht: ein Live-Lauf der Telegram-Bridge mit eigenem Bot-Token,
