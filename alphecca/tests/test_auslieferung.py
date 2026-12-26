@@ -7,10 +7,12 @@ Drei Fehler, die ein Repository in Sekunden verbrannt hätten:
 """
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
-from alphecca import konsole
+import alphecca
+from alphecca import konsole, paket
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 
@@ -37,6 +39,24 @@ class AuslieferungTest(unittest.TestCase):
         self.assertIn('requires-python = ">=3.11"', text)
         self.assertIn("MIT", text)
         self.assertIn("alphecca = \"alphecca.__main__:main\"", text)
+
+    def test_readme_beispielausgabe_nennt_aktuellen_stand(self):
+        """Die Beispielausgabe des Paketbaus muss den Code-Stand zeigen, nicht 1.0.1.
+
+        Die Versionsnummer steht in der README an drei Stellen (Plattform-Absatz,
+        `## Stand`, Beispielausgabe); #48/#49 zogen zwei davon nach, die Beispielzeile
+        blieb auf 1.0.1 stehen. Geprüft werden Version und Dateizahl — die KB-Größe
+        hängt vom Build ab und bleibt ungeprüft.
+        """
+        text = (ROOT / "README.md").read_text(encoding="utf-8")
+        treffer = re.findall(r"\[OK\] (alphecca-(\S+)\.zip) — (\d+) Dateien", text)
+        self.assertEqual(len(treffer), 1,
+                         f"README: genau eine Beispielausgabe erwartet, gefunden {len(treffer)}")
+        name, version, anzahl = treffer[0]
+        self.assertEqual(version, alphecca.__version__,
+                         f"README zeigt {name}, Code steht auf {alphecca.__version__}")
+        self.assertEqual(int(anzahl), len(paket.dateien()),
+                         "README nennt eine andere Dateizahl als der Paketbau")
 
 
 class PythonVersionTest(unittest.TestCase):

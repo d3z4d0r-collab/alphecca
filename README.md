@@ -396,7 +396,7 @@ gescannt. Befund ⇒ Abbruch:
 
 ```
 [TRUFFLEHOG] 51 Dateien gescannt, kein Geheimnis gefunden
-[OK] alphecca-1.0.1.zip — 51 Dateien, 149 KB
+[OK] alphecca-1.1.1.zip — 51 Dateien, 152 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
