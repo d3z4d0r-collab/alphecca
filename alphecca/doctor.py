@@ -133,7 +133,17 @@ def plattform() -> dict:
 def main() -> int:
     werte = sys.argv[1:]
     als_json = "--json" in werte
-    aliase = [w for w in werte if not w.startswith("--")] or registry.alle()
+    genannt = [w for w in werte if not w.startswith("-")]
+    fehler = ""
+    try:
+        aliase = genannt or registry.alle()
+    except registry.RegistryFehler as exc:
+        # Ohne lesbare backends.json gibt es kein Backend zu prüfen — Plattform, Datenordner
+        # und Gedächtnis aber schon, und genau die braucht eine Fehlermeldung (Issue #56).
+        # Vorher flog der Fehler an dieser Funktion vorbei bis cli.main, und die Diagnose,
+        # wegen der man "doctor" aufruft, kam nie auf den Schirm.
+        fehler = str(exc)
+        aliase = genannt
     ergebnisse = []
     for alias in aliase:
         try:
@@ -143,25 +153,31 @@ def main() -> int:
             print(f"FEHLER: {exc}")
             return 2
     if als_json:
-        print(json.dumps({"plattform": plattform(), "gedaechtnis": gedaechtnis(),
-                          "backends": ergebnisse}, indent=2, ensure_ascii=False))
-    else:
-        p = plattform()
-        print(f"[PLATTFORM] {p['os']} | Python {p['python']} | Konsole "
-              f"{p['konsole']['stdout_encoding']} | tzdata {p['tzdata']}")
-        print(f"[DATEN]     {p['datenordner']} "
-              f"({'beschreibbar' if p['beschreibbar'] else 'NICHT BESCHREIBBAR'})")
-        g = gedaechtnis()
-        zustand = (f"Vektoren: {g['vektoren']}/{g['notizen']} Fakten eingebettet "
-                   f"({g['dim']} Dimensionen, {g['modell'] or '-'})"
-                   if g["erreichbar"] else
-                   f"Vektoren: keine — Gedächtnis arbeitet mit Stichwörtern ({g['meldung']})")
-        print(f"[GEDÄCHTNIS] {zustand}")
-        for d in ergebnisse:
-            drucken(d)
-        tot = [d["alias"] for d in ergebnisse if not d.get("erreichbar")]
-        print(f"\n{len(ergebnisse)} geprüft, {len(tot)} nicht erreichbar"
-              + (f": {', '.join(tot)}" if tot else ""))
+        daten = {"plattform": plattform(), "gedaechtnis": gedaechtnis(),
+                 "backends": ergebnisse}
+        if fehler:
+            daten["fehler"] = fehler          # JSON bleibt JSON, auch im Fehlerfall
+        print(json.dumps(daten, indent=2, ensure_ascii=False))
+        return 1 if fehler else 0
+    p = plattform()
+    print(f"[PLATTFORM] {p['os']} | Python {p['python']} | Konsole "
+          f"{p['konsole']['stdout_encoding']} | tzdata {p['tzdata']}")
+    print(f"[DATEN]     {p['datenordner']} "
+          f"({'beschreibbar' if p['beschreibbar'] else 'NICHT BESCHREIBBAR'})")
+    g = gedaechtnis()
+    zustand = (f"Vektoren: {g['vektoren']}/{g['notizen']} Fakten eingebettet "
+               f"({g['dim']} Dimensionen, {g['modell'] or '-'})"
+               if g["erreichbar"] else
+               f"Vektoren: keine — Gedächtnis arbeitet mit Stichwörtern ({g['meldung']})")
+    print(f"[GEDÄCHTNIS] {zustand}")
+    for d in ergebnisse:
+        drucken(d)
+    if fehler:
+        print(f"\nFEHLER: {fehler}")
+        return 1
+    tot = [d["alias"] for d in ergebnisse if not d.get("erreichbar")]
+    print(f"\n{len(ergebnisse)} geprüft, {len(tot)} nicht erreichbar"
+          + (f": {', '.join(tot)}" if tot else ""))
     return 0
 
 

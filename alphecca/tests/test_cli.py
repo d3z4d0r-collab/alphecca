@@ -91,6 +91,40 @@ class CliTest(unittest.TestCase):
         self.assertIn("alphecca setup", ausgabe)
         self.assertNotIn("Traceback", ausgabe)
 
+    def test_doctor_zeigt_das_system_auch_ohne_backend(self):
+        """Ohne backends.json muss doctor den Plattform-Block trotzdem zeigen (Issue #56).
+
+        Der Befehl ist für den Fall „läuft nicht" gedacht; im Erststart kam nur die
+        setup-Zeile, weil der RegistryFehler aus doctor.main heraus bis cli.main flog und
+        damit `plattform()`/`gedaechtnis()` nie liefen. Plattform und Datenordner sind
+        genau die Angaben, die eine Fehlermeldung nach PFLEGE.md enthalten soll.
+        """
+        from unittest import mock
+        leer = Path(self.tmp.name) / "ohne_backend"
+        leer.mkdir(exist_ok=True)
+        with mock.patch.dict(os.environ, {"ALPHECCA_HOME": str(leer),
+                                         "ALPHECCA_BACKENDS": str(leer / "gibtsnicht.json")}):
+            puffer = io.StringIO()
+            with contextlib.redirect_stdout(puffer), contextlib.redirect_stderr(puffer):
+                code = cli.main(["doctor"])
+            puffer_json = io.StringIO()
+            with contextlib.redirect_stdout(puffer_json), contextlib.redirect_stderr(puffer_json):
+                code_json = cli.main(["doctor", "--json"])
+        ausgabe = puffer.getvalue()
+        self.assertEqual(code, 1)
+        self.assertIn("[PLATTFORM]", ausgabe)
+        self.assertIn("[DATEN]", ausgabe)
+        self.assertIn("alphecca setup", ausgabe)
+        self.assertIn(str(leer), ausgabe.split("[DATEN]")[1])
+
+        # --json muss auch im Fehlerfall JSON liefern, sonst kann die Erststart-UI nichts lesen.
+        self.assertEqual(code_json, 1)
+        daten = json.loads(puffer_json.getvalue())
+        self.assertIn("plattform", daten)
+        self.assertIn("gedaechtnis", daten)
+        self.assertEqual(daten["backends"], [])
+        self.assertIn("gibtsnicht.json", daten["fehler"])
+
     def test_doctor_prueft_nicht_sich_selbst(self):
         """Regression: 'alphecca doctor' hielt 'doctor' für einen Backend-Namen."""
         import contextlib
