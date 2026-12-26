@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.1.1 (2026-12-19)
+# Übergabe: Stand 1.1.2 (2026-12-26)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -53,19 +53,22 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.1.1** (`Latest`, 19.12.2026) — Gedächtnis: Präferenz-Widersprüche lösen auf („gern Kaffee" / „keinen Kaffee mehr", Issue #43, Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
-| Commit / Tag | `ed5cc9a` / `v1.1.1` (1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.771.989 B, `sha256 6984b529c87f617a3f9632b7174b40411d424f26edfa9a8822681a7d341bea7e` |
-| Zip | `alphecca-1.1.1.zip`, 157.169 B, `sha256 0503d04492b3d9b024a87515340927a33a3f7721ca7bca06f8aa50cf035f2b13` |
-| Tests | **214**, grün im Release-Lauf (`Ran 214 tests in 115.275s`, windows-latest, Python 3.13.17) |
-| PyPI | **`alphecca` 1.1.1 veröffentlicht** (19.12.2026) — `pip install alphecca`; Job `pypi` in `release.yml`, Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | seit `v1.1.1` nur Dokumentation und Tests: `HANDOVER.md` (mehrere Übergabe-Nachträge) und `README.md` (u. a. Stand-Zeile #49, Beispielausgabe #52, Testzahl #54). Am 26.12.2026 auf `master` gemessen: `git diff --stat v1.1.1..HEAD -- alphecca ':!alphecca/tests'` ist **leer** ⇒ keine Code-Änderung. Maßstab bleibt `git diff --stat v1.1.1..HEAD`: **Verhaltensänderungen in `alphecca/` (Code außerhalb `tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (die Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Version | **1.1.2** (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch ohne lesbare `backends.json` (Issue #56, PR #57); davor 1.1.1 (Präferenz-Widersprüche lösen auf, Issue #43 Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
+| Commit / Tag | Tag `v1.1.2` auf dem Merge-Commit dieser Vorbereitung — Hash wird mit den Hashes nachgetragen (1.1.1 war `ed5cc9a` / `v1.1.1`; 1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe` aus dem CI-Lauf zu `v1.1.2` — Größe und Prüfsumme werden nachgesehen, nicht aus 1.1.1 übernommen (offen, bis der Lauf grün ist) |
+| Zip | `alphecca-1.1.2.zip` aus dem CI-Lauf zu `v1.1.2` — Größe und Prüfsumme wie oben; lokal gebaut sind es 51 Dateien (die CI-Größe weicht ab) |
+| Tests | 216 auf dieser Maschine (`Ran 216 tests in 55.985s`, Linux 3.14); die Zahl des CI-Laufs wird nachgetragen |
+| PyPI | `alphecca` **1.1.2** über den CI-Lauf zu `v1.1.2` (Job `pypi` in `release.yml`, Secret `PYPI_API_TOKEN`; Nachweis `GET /pypi/alphecca/1.1.2/json` + `pip install` folgt mit den Hashes). 1.1.1 war am 19.12.2026 veröffentlicht; `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | seit `v1.1.1` nur Dokumentation und Tests — bis zum 26.12.2026: `HANDOVER.md` (mehrere Nachträge) und `README.md` (#49 Stand-Zeile, #52 Beispielausgabe, #54 Testzahl). Am 26.12.2026 gemessen: `git diff --stat v1.1.1..HEAD -- alphecca ':!alphecca/tests'` ist **leer** ⇒ keine Code-Änderung; 1.1.2 ist der erste Code-Änderung seitdem (`doctor.py`). Maßstab bleibt `git diff --stat v1.1.2..HEAD`: **Verhaltensänderungen in `alphecca/` (ohne `alphecca/tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
-Die Zeilen Exe/Zip sind am 19.12.2026 aus dem veröffentlichten Release **heruntergeladen** und mit
-`sha256sum` nachgerechnet; beide Werte stimmen mit den Prüfsummen aus dem CI-Schritt
-(„Prüfsummen und Größen", Run `50515913010`) überein. `alphecca.exe version` meldet laut Rauchtest
-im CI-Lauf `alphecca 1.1.1 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien,
-`alphecca/__init__.py` darin sagt `1.1.1`. PyPI: `GET https://pypi.org/pypi/alphecca/1.1.1/json`
+Die Zeilen Exe/Zip von **1.1.1** wurden am 19.12.2026 aus dem veröffentlichten Release
+**heruntergeladen** und mit `sha256sum` nachgerechnet; beide Werte stimmten mit dem CI-Schritt
+(„Prüfsummen und Größen", Run `50515913010`) überein und stehen auf der Release-Seite `v1.1.1`.
+`alphecca.exe version` meldete dort laut Rauchtest `alphecca 1.1.1 | Python 3.13.17 | Windows
+2025Server`, das Zip enthält 51 Dateien. **Für 1.1.2 sind Größe und Prüfsummen noch offen** — sie
+kommen aus dem Lauf zu `v1.1.2` und werden hier eingetragen, sobald er grün ist (nie aus 1.1.1
+kopiert; die CI baut eine andere Exe-Größe als ein lokaler Build).
+PyPI 1.1.1: `GET https://pypi.org/pypi/alphecca/1.1.1/json`
 → `info.version` 1.1.1 mit `alphecca-1.1.1-py3-none-any.whl` (108.062 B) und
 `alphecca-1.1.1.tar.gz` (121.334 B); `pip install alphecca==1.1.1` in frischer venv nachgestellt:
 `ablegen` „ich trinke gern Kaffee" → „ich trinke keinen Kaffee mehr" ergibt
@@ -80,6 +83,30 @@ zeigte kurz nach dem Upload noch `1.1.0` als `info.version` (Cache), während `/
 Dateien schon da waren — beim Prüfen die versionsspezifische URL nehmen.
 `GET https://pypi.org/pypi/altair-agent/json` → letzte Fassung 0.13.0, `info.description` trägt den
 Umbenennungshinweis.
+
+## Was 1.1.2 gebracht hat (26.12.2026)
+
+**`doctor` diagnostiziert auch ohne Backend** (Issue #56, PR #57). Der Befehl ist für den Fall
+„läuft nicht" gedacht; im Erststart, bei kaputter oder leerer `backends.json` kam aber nur
+`FEHLER: backends.json fehlt …` — keine Plattform, kein Datenverzeichnis, kein Gedächtnis-Stand.
+
+Reproduziert vor dem Fix (`master` `3e7e54e`, leeres `ALPHECCA_HOME`):
+
+```
+FAIL: test_doctor_zeigt_das_system_auch_ohne_backend (alphecca.tests.test_cli.CliTest)
+  AssertionError: '[PLATTFORM]' not found in 'FEHLER: gibtsnicht.json fehlt. Einmal einrichten: …'
+Ran 1 test — FAILED
+```
+
+Ursache: `aliase = … or registry.alle()` stand in `doctor.main` **vor** dem `try`; der
+`RegistryFehler` flog an der Funktion vorbei bis `cli.main` (`print("FEHLER: …")`, Exit 1). Der
+Gedächtnis-Block war für „keine Registry" schon geschrieben (`registry.einbetten_block()` fängt den
+Fehler ab) — er wurde nur nie erreicht.
+
+Jetzt: System, Python, Konsolen-Kodierung, tzdata, Datenordner und Gedächtnis kommen zuerst, der
+Fehler darunter; `--json` bleibt JSON und trägt zusätzlich `fehler`; Rückgabewert unverändert 1.
+1 neuer Test (`test_doctor_zeigt_das_system_auch_ohne_backend`, vor dem Fix rot), 216 gesamt.
+Kein Backend-Pfad, kein Netzaufruf, keine Abhängigkeit geändert.
 
 ## Was 1.1.1 gebracht hat (veröffentlicht 19.12.2026)
 
