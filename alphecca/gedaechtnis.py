@@ -329,6 +329,131 @@ def loeschen(conn: sqlite3.Connection, notiz_id: int) -> int:
     return conn.execute("delete from notizen where id = ?", (int(notiz_id),)).rowcount
 
 
+# --------------------------------------------------------------------- Verdichten (Stufe 2)
+# Issue #43, Teil 2: mehrere Fakten derselben Art zu *einer* Zeile zusammenfassen, statt sie zu
+# stapeln. Das ist der einzige Weg im ganzen Modul, der ein Modell braucht — deshalb läuft er
+# **nur auf Befehl** und erst ab einer Größe, ab der es sich lohnt (Vorgabe des Eigentümers,
+# 19.12.2026). Im Routinebetrieb fällt kein Aufruf an, und unterhalb der Schwelle wird der
+# Verdichter nicht einmal gerufen.
+VERDICHTEN_AB = 50
+
+# Was ein Aufruf zurückgeben darf. Länger ist keine Zeile mehr, sondern eine Antwort.
+VERDICHTET_MAX = 500
+
+
+def art_von(text: str) -> Optional[str]:
+    """Kategorie eines Fakts („Essen/Trinken: ich esse gern Pizza" → „Essen/Trinken"), sonst None.
+
+    Ein Text ohne erkannte Kategorie bleibt außen vor: ohne Art gibt es keine Gruppe, und was
+    nicht zusammengehört, wird auch nicht zusammengefasst.
+    """
+    kopf, trenner, rest = (text or "").strip().partition(":")
+    if trenner and rest.strip() and kopf.strip() in ALLE_ARTEN:
+        return kopf.strip()
+    return None
+
+
+def aktive(conn: sqlite3.Connection, chat_id: str) -> int:
+    """Wie viele Fakten gelten in diesem Chat? Globale plus die eigenen, ersetzte nicht."""
+    return int(conn.execute(
+        "select count(*) from notizen where status='aktiv' and (bereich='global' or chat_id=?)",
+        (chat_id,)).fetchone()[0])
+
+
+def verdichtbare_gruppen(conn: sqlite3.Connection,
+                         chat_id: str) -> List[Tuple[str, List[Tuple[int, str]]]]:
+    """Aktive Fakten nach Art gruppiert — nur Arten mit mindestens zwei Fakten.
+
+    Ein einzelner Fakt hat nichts zu verdichten. Die Reihenfolge ist stabil (nach Art), damit
+    ein Trockenlauf und der echte Lauf dasselbe zeigen.
+    """
+    gruppen: Dict[str, List[Tuple[int, str]]] = {}
+    for notiz_id, text in conn.execute(
+            "select id, text from notizen where status='aktiv' and (bereich='global' or chat_id=?) "
+            "order by id", (chat_id,)):
+        art = art_von(text)
+        if art:
+            gruppen.setdefault(art, []).append((int(notiz_id), text))
+    return sorted(((art, zeilen) for art, zeilen in gruppen.items() if len(zeilen) > 1),
+                  key=lambda paar: paar[0])
+
+
+def verdichtungs_prompt(art: str, texte: List[str]) -> str:
+    """Der Auftrag an das Modell: eine Zeile, kein Verlust, kein Vorwort."""
+    zeilen = "\n".join(f"- {t}" for t in texte)
+    return (
+        f"Fasse die folgenden Notizen der Art \u201e{art}\u201c zu genau einer Zeile zusammen.\n"
+        f"Behalte jede Information: mehrere Vorlieben, Abneigungen und Gewohnheiten gehören in "
+        f"dieselbe Zeile, getrennt durch Komma. Nichts weglassen, nichts dazuerfinden.\n"
+        f"Antworte nur mit dieser Zeile — ohne Vorwort, ohne Aufzählungszeichen, ohne Einleitung.\n\n"
+        f"{zeilen}")
+
+
+def verdichten(conn: sqlite3.Connection, chat_id: str, verdichter: Any,
+               schwellwert: int = VERDICHTEN_AB, einbetter: Optional[Dict[str, Any]] = None,
+               max_gruppen: int = 12) -> Dict[str, Any]:
+    """Gruppen mit mehr als einem Fakt vom Modell zu einer Zeile zusammenfassen.
+
+    `verdichter` ist ein Aufruf `(prompt) -> str` — im Betrieb das Backend, im Test eine
+    Attrappe. Rückgabe (auch für den Trockenlauf lesbar):
+
+        {"aktiv": n, "schwelle": s, "gruppen": m, "verdichtet": k, "rufe": r,
+         "grund": None | "zu_wenig" | "keine_gruppen"}
+
+    Regeln, die hier gelten:
+    - Unter `schwellwert` aktiven Fakten passiert **nichts** und `verdichter` wird nicht gerufen.
+    - Der alte Fakt verschwindet nicht: `status='ersetzt'`, `ersetzt_durch=<neue id>` (Audit).
+    - Eine leere, zu lange oder unveränderte Antwort wird verworfen (nichts halb Erfundenes
+      ersetzt echte Fakten) — der Aufruf zählt trotzdem, damit die Quittung ehrlich bleibt.
+    """
+    zahl = aktive(conn, chat_id)
+    ergebnis: Dict[str, Any] = {"aktiv": zahl, "schwelle": schwellwert, "gruppen": 0,
+                               "verdichtet": 0, "rufe": 0, "grund": None}
+    if zahl < schwellwert:
+        ergebnis["grund"] = "zu_wenig"
+        return ergebnis
+    gruppen = verdichtbare_gruppen(conn, chat_id)
+    ergebnis["gruppen"] = len(gruppen)
+    if not gruppen:
+        ergebnis["grund"] = "keine_gruppen"
+        return ergebnis
+    for art, zeilen in gruppen[:max_gruppen]:
+        roh = verdichter(verdichtungs_prompt(art, [t for _, t in zeilen]))
+        ergebnis["rufe"] += 1
+        neu = ""
+        for kandidat in str(roh or "").splitlines():
+            kandidat = kandidat.strip().lstrip("-•*").strip()
+            if kandidat:
+                neu = kandidat
+                break
+        if not neu or len(neu) > VERDICHTET_MAX:
+            continue
+        rumpf = _ohne_kategorie(neu)
+        unveraendert = any(rumpf.lower() == _ohne_kategorie(t).lower() for _, t in zeilen)
+        if unveraendert:
+            continue                      # nichts gewonnen — dann auch nichts ersetzen
+        if art_von(neu) is None:
+            neu = f"{art}: {neu}"
+        bereich = "global" if all(r[0] == "global" for r in conn.execute(
+            "select bereich from notizen where id in (%s)" % ",".join("?" * len(zeilen)),
+            tuple(nid for nid, _ in zeilen))) else "chat"
+        jetzt = time.time()
+        cur = conn.execute(
+            "insert into notizen (chat_id, text, ts, bereich, slot, status) "
+            "values (?,?,?,?,NULL,'aktiv')", (chat_id, neu[:VERDICHTET_MAX], jetzt, bereich))
+        neu_id = int(cur.lastrowid or 0)
+        conn.executemany(
+            "update notizen set status='ersetzt', ersetzt_durch=? where id=? and status='aktiv'",
+            [(neu_id, nid) for nid, _ in zeilen])
+        if einbetter:
+            vektor = vektoren.einbetten([neu], einbetter.get("basis", ""),
+                                        einbetter.get("modell", ""))
+            if vektor:
+                vektoren.speichern(conn, neu_id, vektor[0], einbetter.get("modell", ""), jetzt)
+        ergebnis["verdichtet"] += 1
+    return ergebnis
+
+
 def _zeilen(conn: sqlite3.Connection, chat_id: str) -> List[str]:
     """Alle Notizen, die diesen Chat betreffen: globale plus die eigenen."""
     return [r[0] for r in conn.execute(

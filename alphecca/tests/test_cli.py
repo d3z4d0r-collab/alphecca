@@ -256,5 +256,147 @@ class CliTest(unittest.TestCase):
         self.assertEqual(cli.cmd_update(None, root=repo), 2)   # kein Remote = Zip-Installation
 
 
+class MemoryVerdichtenTest(unittest.TestCase):
+    """`alphecca memory verdichten` (Stufe 2 aus #43): nur auf Befehl, nie ohne Backend.
+
+    Der Punkt dieser Tests ist die Verweigerung: unterhalb der Schwelle und ohne eingerichtetes
+    Backend darf der Befehl **nicht** still ein Modell anrufen — das Gedächtnis bleibt dann, wie
+    es ist.
+    """
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.home = Path(self.tmp.name)
+        os.environ["ALPHECCA_HOME"] = str(self.home)
+        os.environ["ALPHECCA_BACKENDS"] = str(self.home / "backends.json")   # existiert nicht
+        os.environ.pop("ALPHECCA_EMBED_URL", None)
+        for name in ("ALPHECCA_HOME", "ALPHECCA_BACKENDS"):
+            self.addCleanup(os.environ.pop, name, None)
+
+    def _drei_fakten(self):
+        # Der echte Weg (Chat) speichert mit Kategorie-Präfix aus `fakten_aus` — genau so, weil
+        # das Verdichten die Art aus dem Präfix liest.
+        for text in ("Essen/Trinken: ich trinke morgens gern Kaffee",
+                     "Essen/Trinken: ich esse am liebsten Pizza",
+                     "Essen/Trinken: ich esse sehr gern Ananas"):
+            self.assertEqual(cli.main(["memory", "add", "--global", text]), 0)
+
+    def _lauf(self, argumente):
+        puffer = io.StringIO()
+        with contextlib.redirect_stdout(puffer):
+            code = cli.main(argumente)
+        return code, puffer.getvalue()
+
+    def _status(self):
+        from alphecca.chat import _db
+        from alphecca.pfade import db_pfad
+        conn = _db(db_pfad())
+        try:
+            return [r[0] for r in conn.execute("select status from notizen order by id")]
+        finally:
+            conn.close()
+
+    def test_unter_der_schwelle_kein_modellaufruf(self):
+        self._drei_fakten()
+        code, aus = self._lauf(["memory", "verdichten"])
+        self.assertEqual(code, 0)
+        self.assertIn("[INFO] 3 aktive Fakten", aus)
+        self.assertIn("50", aus)
+        self.assertEqual(self._status(), ["aktiv"] * 3)
+
+    def test_ohne_backend_verweigert_der_befehl_den_modellaufruf(self):
+        self._drei_fakten()
+        code, aus = self._lauf(["memory", "verdichten", "--schwelle", "2"])
+        self.assertEqual(code, 2)
+        self.assertIn("alphecca setup", aus)
+        self.assertEqual(self._status(), ["aktiv"] * 3, "ohne Backend bleibt alles, wie es war")
+
+    def test_trockenlauf_zeigt_die_gruppen_ohne_backend(self):
+        self._drei_fakten()
+        self.assertEqual(cli.main(["memory", "add", "--global", "ich heiße Alex"]), 0)
+        code, aus = self._lauf(["memory", "verdichten", "--trocken", "--schwelle", "2"])
+        self.assertEqual(code, 0)
+        self.assertIn("Trockenlauf", aus)
+        self.assertIn("Essen/Trinken (3)", aus)
+        self.assertNotIn("Name (", aus, "ein einzelner Fakt ist keine Gruppe")
+        self.assertEqual(self._status(), ["aktiv"] * 4)
+
+
+    def test_verdichten_gegen_ein_nachgebautes_backend(self):
+        """Die ganze Kette: CLI → `Chat.einmal` → HTTP → Datenbank, gegen einen nachgebauten
+        Server. Belegt den Weg, **nicht** die Qualität des Verdichtens — das Modell ist eine
+        Attrappe und kein echtes Sprachmodell (so steht es auch in HANDOVER.md)."""
+        import json as _json
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        gesehen = []
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):                                        # noqa: N802
+                pfad = self.path.rstrip("/")
+                if pfad.endswith("/models"):
+                    self._json({"data": [{"id": "fake", "owned_by": "llama.cpp",
+                                          "architecture": {"input_modalities": ["text"]}}]})
+                elif pfad.endswith("/props"):
+                    self._json({"default_generation_settings": {"n_ctx": 8192},
+                                "chat_template_caps": {"supports_tools": True,
+                                                       "supports_system_role": True}})
+                else:
+                    self.send_error(404)
+
+            def do_POST(self):                                       # noqa: N802
+                laenge = int(self.headers.get("Content-Length") or 0)
+                gesehen.append(_json.loads(self.rfile.read(laenge).decode("utf-8")))
+                self._json({"choices": [{"message": {"role": "assistant",
+                                                     "content": "Essen/Trinken: Kaffee, Pizza, "
+                                                                "Ananas — alles gern"}}],
+                            "usage": {"prompt_tokens": 90, "completion_tokens": 12}})
+
+            def _json(self, daten):
+                roh = _json.dumps(daten).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(roh)))
+                self.end_headers()
+                self.wfile.write(roh)
+
+            def log_message(self, *a):
+                pass
+
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        (self.home / "backends.json").write_text(_json.dumps({
+            "default": "fake", "backends": {"fake": {
+                "base_url": f"http://127.0.0.1:{srv.server_address[1]}/v1", "model": "fake",
+                "api_key": "not-needed", "tier": "slim"}}}), encoding="utf-8")
+        self._drei_fakten()
+        code, aus = self._lauf(["memory", "verdichten", "--schwelle", "2"])
+        self.assertEqual(code, 0, aus)
+        self.assertIn("[OK] 1 von 1 Gruppe(n) verdichtet", aus)
+        self.assertIn("1 Modellaufruf(e)", aus)
+        self.assertEqual(len(gesehen), 1, "genau ein Aufruf für eine Gruppe")
+        prompt = gesehen[0]["messages"][-1]["content"]
+        for text in ("ich trinke morgens gern Kaffee", "ich esse am liebsten Pizza",
+                     "ich esse sehr gern Ananas"):
+            self.assertIn(text, prompt)
+        self.assertEqual(self._status(), ["ersetzt", "ersetzt", "ersetzt", "aktiv"])
+        from alphecca import gedaechtnis
+        from alphecca.chat import _db
+        from alphecca.pfade import db_pfad
+        conn = _db(db_pfad())
+        try:
+            texte = [r[0] for r in conn.execute("select text from notizen order by id")]
+            block = gedaechtnis.block(conn, "cli", "Was esse ich gern?", 600)
+        finally:
+            conn.close()
+        self.assertIn("Kaffee, Pizza, Ananas", texte[-1])
+        self.assertEqual(len(texte), 4, "kein DELETE — die drei Einzelzeilen bleiben im Audit")
+        self.assertIn("Kaffee, Pizza, Ananas", block)
+
+
 if __name__ == "__main__":
     unittest.main()
