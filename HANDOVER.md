@@ -54,23 +54,36 @@ Was wirklich kaputt war:
 | | |
 |---|---|
 | Version | **1.1.3** (29.12.2026) — `alphecca memory verdichten` fasst Fakten derselben Art zu einer Zeile zusammen: nur auf Befehl, ab 50 aktiven Fakten, ein Modellaufruf je Gruppe, ersetzte Zeilen bleiben im Audit (Stufe 2 aus Issue #43, PR #60); davor 1.1.2 (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch ohne lesbare `backends.json` (Issue #56, PR #57); davor 1.1.1 (Präferenz-Widersprüche lösen auf, Issue #43 Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
-| Commit / Tag | `MERGE-COMMIT-EINTRAGEN` / `v1.1.3` (1.1.2 war `a29df4f` / `v1.1.2`; 1.1.1 war `ed5cc9a` / `v1.1.1`; 1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, `NACH DEM RELEASE AUS DEM ASSET` B, `sha256 NACH DEM RELEASE` |
-| Zip | `alphecca-1.1.3.zip`, `NACH DEM RELEASE` B, `sha256 NACH DEM RELEASE` |
-| Tests | **227** (lokaler Lauf vor dem Release: `Ran 227 tests in 56.532s`, Linux/Python 3.14) — CI-Zahl aus dem Release-Lauf wird hier nachgetragen |
-| PyPI | **`alphecca` 1.1.2 veröffentlicht** (26.12.2026) — `pip install alphecca`; Release-Lauf `51970403200`, beide Jobs grün (`bauen`, `pypi`); Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
-| `master` nach dem Release | Bis 26.12.2026 trug `master` nach `v1.1.1` nur Dokumentation und Tests (`HANDOVER.md`, `README.md` #49/#52/#54; `git diff --stat v1.1.1..HEAD -- alphecca ':!alphecca/tests'` war leer); 1.1.2 ist dort die erste Code-Änderung (`doctor.py`). Maßstab bleibt `git diff --stat v1.1.2..HEAD`: **Verhaltensänderungen in `alphecca/` (ohne `alphecca/tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
+| Commit / Tag | `a32bb9a` / `v1.1.3` (1.1.2 war `a29df4f` / `v1.1.2`; 1.1.1 war `ed5cc9a` / `v1.1.1`; 1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, 10.779.217 B, `sha256 279bb207d34976004444bb7f080078a6cc49090fb2fc5e63c2c5fd9577c0cc22` |
+| Zip | `alphecca-1.1.3.zip`, 165.010 B, `sha256 840e5fd7124a4a90aabe1384e981242a786f13dd0d72e07319c85f4b73a1f938` |
+| Tests | **227**, grün im Release-Lauf (`Ran 227 tests in 127.144s`, windows-latest, Python 3.13.17) — lokal `Ran 227 tests in 56.515s` (Linux 3.14) |
+| PyPI | **`alphecca` 1.1.3 veröffentlicht** (29.12.2026) — `pip install alphecca`; Release-Lauf `52474682516`, beide Jobs grün (`bauen`, `pypi`); Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
+| `master` nach dem Release | 1.1.3 ist die erste Code-Änderung seit `v1.1.2` (`gedaechtnis.py`, `chat.py`, `cli.py`); dazwischen lagen nur Doku und Tests. Maßstab bleibt `git diff --stat v1.1.2..HEAD`: **Verhaltensänderungen in `alphecca/` (ohne `alphecca/tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
-Die Zeilen Exe/Zip von **1.1.2** sind aus dem veröffentlichten Release **heruntergeladen** und mit
+Die Zeilen Exe/Zip von **1.1.3** sind aus dem veröffentlichten Release **heruntergeladen** und mit
 `sha256sum` nachgerechnet; beide Werte stimmen mit dem CI-Schritt („Prüfsummen und Größen", Release-
-Lauf `51970403200`) zeichengenau überein — die vollständigen Prüfsummen stehen in der Tabelle oben,
+Lauf `52474682516`) zeichengenau überein — die vollständigen Prüfsummen stehen in der Tabelle oben,
 hier absichtlich keine Auszüge (ein abgeschnittener Hash sieht wie ein Beleg aus und ist keiner).
 `alphecca.exe version` meldet laut Rauchtest im selben Lauf
-`alphecca 1.1.2 | Python 3.13.17 | Windows 2025Server`; das Zip enthält 51 Dateien, die
-`alphecca/__init__.py` darin sagt `1.1.2`, `docs/` ist wie bei 1.1.1 nicht enthalten.
-PyPI 1.1.2: `GET https://pypi.org/pypi/alphecca/1.1.2/json` → `info.version` 1.1.2 mit
-`alphecca-1.1.2-py3-none-any.whl` (108.442 B) und `alphecca-1.1.2.tar.gz` (121.932 B);
-`pip install alphecca==1.1.2` in frischer venv nachgestellt, und der Fix aus #56 daran gegengeprüft:
+`alphecca 1.1.3 | Python 3.13.17 | Windows 2025Server`; das entpackte Zip enthält 51 Dateien, die
+`alphecca/__init__.py` darin sagt `1.1.3`, `gedaechtnis.py` trägt den Verdichten-Code, `docs/` ist
+wie bei 1.1.2 nicht enthalten. **Achtung, zwei verschiedene Zahlen:** der Zip-Bau im CI meldet
+`[OK] alphecca-1.1.3.zip — 51 Dateien, 161 KB`, der Bau hier auf Linux 159 KB (andere
+PyInstaller-/Python-Fassung, wie schon beim Exe) — die README-Beispielausgabe **159 KB** ist also der
+lokale Bau, das Release-Asset ist 165.010 B.
+PyPI 1.1.3: `GET https://pypi.org/pypi/alphecca/1.1.3/json` → `info.version` 1.1.3 mit
+`alphecca-1.1.3-py3-none-any.whl` (112.018 B) und `alphecca-1.1.3.tar.gz` (126.672 B);
+`pip install alphecca==1.1.3` in frischer venv nachgestellt, und die neue Aktion daran gegengeprüft
+(eigenes `ALPHECCA_HOME`, `ALPHECCA_BACKENDS` auf eine nicht vorhandene Datei): `alphecca version`
+→ `alphecca 1.1.3`, `--help` nennt `memory verdichten`, `memory verdichten --trocken --schwelle 2`
+zeigt die Gruppe (Exit 0), `memory verdichten --schwelle 2` ohne Backend endet mit
+`FEHLER: Verdichten braucht ein Modell … alphecca setup` (Exit 2), `memory verdichten` mit 3 Fakten
+meldet `[INFO] 3 aktive Fakten — Verdichten lohnt erst ab 50`, und `memory list` zeigt danach
+unverändert drei aktive Fakten.
+PyPI 1.1.2 (Historie): `alphecca-1.1.2-py3-none-any.whl` (108.442 B) und
+`alphecca-1.1.2.tar.gz` (121.932 B); `pip install alphecca==1.1.2` in frischer venv nachgestellt, und
+der Fix aus #56 daran gegengeprüft:
 `alphecca version` → `alphecca 1.1.2`, `alphecca doctor` mit leerem `ALPHECCA_HOME` zeigt
 `[PLATTFORM] … [DATEN] … [GEDÄCHTNIS] …` und darunter den `alphecca setup`-Hinweis (Exit 1),
 `doctor --json` mit kaputter Datei liefert JSON mit `fehler`-Feld.
@@ -116,6 +129,12 @@ einen **nachgebauten** Server (`test_verdichten_gegen_ein_nachgebautes_backend`:
 enthält alle drei Notizen, danach drei `ersetzt` + eine aktive Zeile, Block zeigt die neue Zeile,
 vier Zeilen in der Tabelle — also kein `DELETE`). **Nicht gemessen:** wie gut die Zeilen eines
 echten Modells sind; ein echtes Backend lief für diesen Befehl nie.
+
+**Veröffentlicht am 29.12.2026:** Release-Lauf `52474682516` (Jobs `bauen` und `pypi` grün),
+Tag `v1.1.3` auf `a32bb9a`, Assets heruntergeladen und gegen die CI-Prüfsummen gehalten
+(beide `sha256` stimmen zeichengenau), `pip install alphecca==1.1.3` in frischer venv mit der neuen
+Aktion gegengeprüft (Trockenlauf, Verweigerung ohne Backend, Schwelle) — Einzelheiten im
+Ist-Stand-Abschnitt oben. Issue #43 ist damit geschlossen (Teil 1 in 1.1.1, Teil 2 hier).
 
 ## Was 1.1.2 gebracht hat (26.12.2026)
 
