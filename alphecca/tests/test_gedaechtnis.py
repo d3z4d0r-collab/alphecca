@@ -305,5 +305,111 @@ class PraeferenzWiderspruchTest(unittest.TestCase):
         self.assertEqual([z[2] for z in self._zeilen()], ["Wohnort", "Wohnort"])
 
 
+class VerdichtenTest(unittest.TestCase):
+    """Stufe 2 aus Issue #43: mehrere Fakten derselben Art zu *einer* Zeile — auf Befehl.
+
+    Der teure Teil (Modellaufruf) ist hier eine Attrappe. Der Test beweist damit, *wann* gerufen
+    wird (nur oberhalb der Schwelle) und was danach in der Datenbank steht — nicht, ob ein echtes
+    Modell gut verdichtet. Das steht so auch in HANDOVER.md.
+    """
+
+    def setUp(self):
+        self.conn = sqlite3.connect(":memory:")
+        gedaechtnis._tabelle(self.conn)
+        self.aufrufe = []
+
+    def _verdichter(self, antwort):
+        def ruf(prompt):
+            self.aufrufe.append(prompt)
+            return antwort
+        return ruf
+
+    def _fakten(self):
+        return list(self.conn.execute(
+            "select id, text, status, ersetzt_durch from notizen order by id"))
+
+    def _drei_gleicher_art(self):
+        for text in ("Essen/Trinken: ich trinke morgens gern Kaffee",
+                     "Essen/Trinken: ich esse am liebsten Pizza",
+                     "Essen/Trinken: ich esse sehr gern Ananas"):
+            self.assertTrue(gedaechtnis.ablegen(self.conn, text, "c1", "global"), text)
+
+    def test_unter_der_schwelle_kein_modellaufruf(self):
+        """Die Vorgabe des Eigentümers: im Routinebetrieb kein Aufruf — und unter der Schwelle
+        nicht einmal ein Aufrufversuch."""
+        self._drei_gleicher_art()
+        ergebnis = gedaechtnis.verdichten(self.conn, "c1", self._verdichter("egal"))
+        self.assertEqual(ergebnis["grund"], "zu_wenig")
+        self.assertEqual(ergebnis["rufe"], 0)
+        self.assertEqual(ergebnis["schwelle"], gedaechtnis.VERDICHTEN_AB)
+        self.assertEqual(self.aufrufe, [], "ohne genug Fakten darf kein Modell gerufen werden")
+        self.assertEqual([z[2] for z in self._fakten()], ["aktiv"] * 3)
+
+    def test_gleiche_art_wird_eine_zeile_ohne_loeschen(self):
+        self._drei_gleicher_art()
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Name: ich heiße Alex", "c1", "global"))
+        ergebnis = gedaechtnis.verdichten(
+            self.conn, "c1", self._verdichter("Essen/Trinken: Kaffee, Pizza und Ananas, alles gern"),
+            schwellwert=2)
+        self.assertEqual(ergebnis["verdichtet"], 1)
+        self.assertEqual(ergebnis["rufe"], 1)
+        zeilen = self._fakten()
+        self.assertEqual([z[2] for z in zeilen], ["ersetzt", "ersetzt", "ersetzt", "aktiv", "aktiv"])
+        neu_id = zeilen[-1][0]
+        self.assertEqual([z[3] for z in zeilen[:3]], [neu_id] * 3,
+                         "ersetzt_durch muss auf die verdichtete Zeile zeigen")
+        self.assertEqual(len(zeilen), 5, "kein DELETE — die alten Fakten bleiben im Audit")
+        self.assertIn("Name: ich heiße Alex", [z[1] for z in zeilen])
+        block = gedaechtnis.block(self.conn, "c1", "Was esse ich gern?", 600)
+        self.assertIn("Kaffee, Pizza und Ananas", block)
+        self.assertNotIn("ich esse am liebsten Pizza", block,
+                         "die Einzelzeilen dürfen den Block nicht mehr füllen")
+
+    def test_prompt_nennt_art_und_jede_notiz(self):
+        self._drei_gleicher_art()
+        gedaechtnis.verdichten(self.conn, "c1", self._verdichter("Essen/Trinken: alles gern"),
+                               schwellwert=2)
+        prompt = self.aufrufe[0]
+        self.assertIn("Essen/Trinken", prompt)
+        for text in ("ich trinke morgens gern Kaffee", "ich esse am liebsten Pizza",
+                     "ich esse sehr gern Ananas"):
+            self.assertIn(text, prompt)
+
+    def test_leere_antwort_aendert_nichts(self):
+        self._drei_gleicher_art()
+        ergebnis = gedaechtnis.verdichten(self.conn, "c1", self._verdichter(""), schwellwert=2)
+        self.assertEqual((ergebnis["verdichtet"], ergebnis["gruppen"], ergebnis["rufe"]), (0, 1, 1))
+        self.assertEqual([z[2] for z in self._fakten()], ["aktiv"] * 3)
+
+    def test_unveraenderte_antwort_aendert_nichts(self):
+        """Gibt das Modell eine der Notizen zurück, ist nichts gewonnen — dann wird auch nichts
+        ersetzt (sonst wäre ein Fakt weg, ohne dass etwas dazukam)."""
+        self._drei_gleicher_art()
+        ergebnis = gedaechtnis.verdichten(
+            self.conn, "c1", self._verdichter("Essen/Trinken: ich esse am liebsten Pizza"),
+            schwellwert=2)
+        self.assertEqual(ergebnis["verdichtet"], 0)
+        self.assertEqual([z[2] for z in self._fakten()], ["aktiv"] * 3)
+
+    def test_ein_aufruf_pro_gruppe(self):
+        self._drei_gleicher_art()
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Vorliebe: ich mag Katzen", "c1", "global"))
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Vorliebe: ich mag Musik", "c1", "global"))
+
+        def ruf(prompt):
+            self.aufrufe.append(prompt)
+            return f"{prompt.split(chr(8222))[1].split(chr(8220))[0]}: zusammengefasst"
+        ergebnis = gedaechtnis.verdichten(self.conn, "c1", ruf, schwellwert=2)
+        self.assertEqual((ergebnis["gruppen"], ergebnis["verdichtet"], ergebnis["rufe"]), (2, 2, 2))
+        self.assertEqual(len(self.aufrufe), 2)
+
+    def test_verdichtbare_gruppen_laesst_einzelne_fakten_in_ruhe(self):
+        self.assertTrue(gedaechtnis.ablegen(self.conn, "Name: ich heiße Alex", "c1", "global"))
+        self._drei_gleicher_art()
+        gruppen = gedaechtnis.verdichtbare_gruppen(self.conn, "c1")
+        self.assertEqual([art for art, _ in gruppen], ["Essen/Trinken"])
+        self.assertEqual(len(gruppen[0][1]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

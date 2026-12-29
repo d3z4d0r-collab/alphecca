@@ -396,7 +396,7 @@ gescannt. Befund ⇒ Abbruch:
 
 ```
 [TRUFFLEHOG] 51 Dateien gescannt, kein Geheimnis gefunden
-[OK] alphecca-1.1.2.zip — 51 Dateien, 153 KB
+[OK] alphecca-1.1.3.zip — 51 Dateien, 159 KB
 ```
 
 Grenze ehrlich benannt: trufflehog erkennt **Credential-Formate** (AWS-Schlüssel, Tokens,
@@ -464,8 +464,8 @@ ist er es nicht.
 [DATEN]     %LOCALAPPDATA%\alphecca (beschreibbar)
 ```
 
-Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 216 Tests, zuletzt am
-26.12.2026) und derselbe Turn gegen dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur:
+Belegt auf beiden Systemen: alle Tests grün (Linux 3.14, Windows 3.13; 227 Tests, zuletzt am
+29.12.2026) und derselbe Turn gegen dasselbe Backend liefert auf beiden 285 Tokens für "Sag nur:
 ok" — Windows spricht über die LAN-Adresse des Rig-Backends (`http://<rig-ip>:1234/v1`), Linux über
 `localhost`.
 
@@ -543,6 +543,7 @@ alphecca memory list            was es sich gemerkt hat — mit Vektor-Kennzeich
 alphecca memory search "wo wohne ich"   was es zu einer Frage findet, mit Ähnlichkeitswerten
 alphecca memory add --global "ich trinke keinen Kaffee"
 alphecca memory forget 12       einen Fakt löschen (samt Vektor)
+alphecca memory verdichten      Fakten einer Art zu einer Zeile (auf Befehl, ab 50 Fakten)
 alphecca chats list             Chats mit Zeilenzahl und Datum
 alphecca chats delete --all     Verlauf aufräumen (Gedächtnis bleibt)
 alphecca config zeigen          Konfiguration ohne Schlüssel
@@ -604,6 +605,27 @@ Gemessenes Verhalten (qwen3-embed-0.6b + Gemma-4-26B, lokal):
 | „Womit beschäftige ich mich gern?" | Kochen am Wochenende | Vektor |
 | „Erklär mir Bitcoins" | nichts | — |
 
+### Viele Fakten zu einer Zeile — auf Befehl
+
+Bei Dutzenden Fakten derselben Art stapelt der Block irgendwann Vorliebe an Vorliebe. `alphecca
+memory verdichten` fasst sie zusammen: **eine Zeile je Art, ein Modellaufruf je Gruppe** — und
+nur, wenn man es sagt:
+
+```
+alphecca memory verdichten --trocken          # zeigen, was zusammengefasst würde (kein Aufruf)
+alphecca memory verdichten                    # ab 50 aktiven Fakten
+alphecca memory verdichten --schwelle 20      # Grenze selbst setzen
+```
+
+Unterhalb der Schwelle wird nicht einmal ein Aufruf versucht; ohne eingerichtetes Backend endet der
+Befehl mit Code 2 und sagt, was fehlt — das Gedächtnis bleibt dann, wie es ist. Ein Fakt, der nichts
+dazugewinnt (leere, zu lange oder wortgleiche Antwort), wird verworfen statt geschrieben. Alte
+Einzelzeilen werden nicht gelöscht, sondern auf `ersetzt` gesetzt (wie beim Widerspruch).
+
+Grenze, ehrlich: der Weg ist **gegen einen nachgebauten Server** belegt, nicht gegen ein echtes
+Modell. Ob ein 12B-Modell gute Zeilen liefert, ist damit nicht gemessen — nur, dass die Kette
+läuft und nichts verliert, was nicht ersetzt wurde.
+
 ## Erweitern
 
 Alles, was alphecca kann, ist ein kleines Modul — Erweitern heißt: eine Datei anfassen, Tests laufen
@@ -640,6 +662,7 @@ Diese Liste steht offen da — nichts davon wird versteckt:
 |---|---|
 | **Telegram-Bridge** | nie live gegen die Telegram-API gelaufen (braucht einen eigenen BotFather-Token — ein Token = ein Poller) |
 | **ComfyUI** | gegen einen nachgebauten Server belegt, **kein echter Render** mit echtem Checkpoint |
+| **Verdichten per Modell** | Kette gegen einen nachgebauten Server belegt, **nie mit einem echten Modell** gelaufen — ob die zusammengefassten Zeilen gut sind, ist damit nicht gemessen |
 | **Windows-Paket** | Python muss installiert sein; Embeddable-Python-Zip ist noch nicht gebaut |
 | **Ein Backend pro Chat** | kein Multi-Agenten-Betrieb, keine parallelen Werkzeugketten |
 | **Keine Datei-/Shell-/SQL-Werkzeuge** | Absicht: ein Agent mit Shell-Rechten, den Fremde installieren, ist eine Haftung |
@@ -658,19 +681,22 @@ Diese Liste steht offen da — nichts davon wird versteckt:
 
 ## Stand
 
-`1.1.2` (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch dann, wenn noch keine
-`backends.json` da ist oder sie kaputt ist; vorher kam in genau diesem Fall nur die Fehlermeldung,
-also die eine Ausgabe, die bei „läuft nicht" nicht weiterhilft. `--json` bleibt dabei JSON (mit
-`fehler`-Feld). Davor 1.1.1 (Vorlieben lösen Widersprüche auf: „ich trinke keinen Kaffee mehr"
+`1.1.3` (29.12.2026) — `alphecca memory verdichten` fasst Fakten derselben Art zu einer Zeile
+zusammen: nur auf Befehl, ab 50 aktiven Fakten, ein Modellaufruf je Gruppe, ersetzte Einzelzeilen
+bleiben im Audit (`status='ersetzt'`); ohne Backend verweigert der Befehl den Aufruf. Davor 1.1.2
+(26.12.2026, `doctor` zeigt System, Datenordner und Gedächtnis auch dann, wenn noch keine
+`backends.json` da ist oder sie kaputt ist; `--json` bleibt JSON mit `fehler`-Feld), 1.1.1
+(Vorlieben lösen Widersprüche auf: „ich trinke keinen Kaffee mehr"
 ersetzt „ich trinke gern Kaffee"), 1.1.0 (Name, Alter, Wohnort, Beruf ersetzen einander), 1.0.2
 (Beispieldaten neutralisiert), 1.0.1 (neue Beschreibung) und 1.0.0 (18.12.2026, Umbenennung von
 `altair`; davor 0.13.0 unter dem alten Namen). Enthalten:
 Backend-Erkennung mit Budget und Dialekt, Doctor (mit Plattformbericht), Chat-Schleife mit
 Verlauf, Gedächtnis samt Vektoren auf eigenem Embedding-Endpunkt, Werkzeugrunde, Erststart-Assistent
 (bring your own Backend), Dashboard (`alphecca serve`), Bildupload/Vision, ComfyUI-Anbindung,
-Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **216 Tests ohne Netz** — grün auf
+Telegram-Bridge, Paketprüfung (Muster + trufflehog) und **227 Tests ohne Netz** — grün auf
 Windows 3.13 (CI-Lauf) und Linux 3.14.
 
 Offen ist, was in der Tabelle oben steht: ein Live-Lauf der Telegram-Bridge mit eigenem Bot-Token,
-ein echter ComfyUI-Render und ein Embeddable-Python-Zip für Windows. **Ein Token = ein Poller** —
+ein echter ComfyUI-Render, ein Lauf des Verdichtens gegen ein echtes Modell und ein
+Embeddable-Python-Zip für Windows. **Ein Token = ein Poller** —
 ein Test der Bridge läuft in einem eigenen Chat, nie im privaten Bot.

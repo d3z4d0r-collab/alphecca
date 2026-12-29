@@ -272,6 +272,25 @@ class Chat:
         conn.close()
         return n
 
+    # -- Einzelner Aufruf -----------------------------------------------------------
+    def einmal(self, prompt: str, system: str = "") -> str:
+        """Ein einzelner Aufruf ohne Verlauf und ohne Werkzeuge — für das Verdichten.
+
+        Bewusst nicht Teil der Chat-Schleife: im Routinebetrieb fällt kein Modellaufruf an
+        (Issue #43, Stufe 2). Fehler kommen als `RuntimeError` zurück und werden vom Aufrufer
+        in eine Meldung übersetzt — ein Verdichten, das still nichts tut, wäre schlimmer als eins,
+        das sich beschwert.
+        """
+        k = self.kontext()
+        nachrichten: List[Dict[str, str]] = []
+        if system:
+            nachrichten.append({"role": "system", "content": system})
+        nachrichten.append({"role": "user", "content": prompt})
+        antwort = self._post(k, {"model": k.modell, "messages": nachrichten,
+                                 "stream": False, "temperature": 0})
+        wahl = (antwort.get("choices") or [{}])[0]
+        return _text_aus((wahl.get("message") or {}).get("content"))
+
     # -- HTTP -----------------------------------------------------------------------
     def _post(self, k: TurnKontext, payload: Dict[str, Any]) -> Dict[str, Any]:
         daten = json.dumps(payload).encode("utf-8")

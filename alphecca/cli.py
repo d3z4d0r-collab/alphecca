@@ -25,6 +25,8 @@ Bewusst mit `argparse` aus der Standardbibliothek: keine Abhängigkeit, `--help`
     alphecca memory search "…"     Was es zu einer Frage findet (Hybrid, mit Werten)
     alphecca memory add "…"        Fakt von Hand hinzufügen (--global)
     alphecca memory forget ID      Fakt löschen (samt Vektor)
+    alphecca memory verdichten     Fakten einer Art zu einer Zeile (auf Befehl, ab 50 Fakten,
+                                   --trocken zeigt nur, --schwelle N ändert die Grenze)
     alphecca chats list            Chats mit Zeilenzahl
     alphecca chats delete ID|--all Chats löschen
     alphecca config pfad|zeigen    Wo liegt die Konfiguration, was steht drin
@@ -324,8 +326,73 @@ def cmd_memory(args) -> int:
         print(f"[OK] {anzahl} Fakt(en) gelöscht" if anzahl else "[INFO] ID nicht gefunden")
         return 0 if anzahl else 1
 
-    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (list, search, add, forget)")
+    if args.aktion == "verdichten":
+        return _memory_verdichten(args)
+
+    print(f"FEHLER: unbekannte Aktion '{args.aktion}' (list, search, add, forget, verdichten)")
     return 2
+
+
+def _memory_verdichten(args) -> int:
+    """Fakten derselben Art zu einer Zeile zusammenfassen — auf Befehl, mit Modell (Issue #43).
+
+    Der teure Weg läuft **nur hier**: unterhalb der Schwelle und im Trockenlauf wird kein Backend
+    angefasst. Ohne Backend bleibt das Gedächtnis, wie es ist, und der Befehl sagt das — statt
+    etwas zu erfinden.
+    """
+    from alphecca import gedaechtnis
+    schwelle = args.schwelle or gedaechtnis.VERDICHTEN_AB      # 0 = Standard (50)
+    conn = _db()
+    try:
+        zahl = gedaechtnis.aktive(conn, args.chat)
+        gruppen = gedaechtnis.verdichtbare_gruppen(conn, args.chat)
+        if args.trocken:
+            print(f"{zahl} aktive Fakten, {len(gruppen)} Gruppe(n) mit mehr als einem Fakt "
+                  f"(Schwelle {schwelle}) — Trockenlauf, kein Modellaufruf")
+            for art, zeilen in gruppen:
+                print(f"  {art} ({len(zeilen)}):")
+                for notiz_id, text in zeilen:
+                    print(f"    #{notiz_id:<4} {text[:90]}")
+            if not gruppen:
+                print("  (nichts zu verdichten)")
+            return 0
+        if zahl < schwelle:
+            print(f"[INFO] {zahl} aktive Fakten — Verdichten lohnt erst ab {schwelle}. "
+                  f"Der Block bleibt, wie er ist; nichts angefasst.")
+            return 0
+        if not gruppen:
+            print(f"[INFO] {zahl} aktive Fakten, aber keine Art hat mehr als einen Fakt — "
+                  f"nichts zu verdichten.")
+            return 0
+        try:
+            haben_backend = bool(registry.alle())
+        except registry.RegistryFehler:
+            haben_backend = False
+        if not haben_backend:
+            print("FEHLER: Verdichten braucht ein Modell. Einmal einrichten: alphecca setup "
+                  "(ohne Backend bleibt das Gedächtnis, wie es ist)")
+            return 2
+        from alphecca.chat import Chat, _einbetter
+        chat = Chat(args.backend or None)
+
+        def verdichter(prompt: str) -> str:
+            return chat.einmal(prompt, system="Du verdichtest Notizen zu einer Zeile. "
+                                              "Antworte nur mit dieser Zeile.")
+        try:
+            ergebnis = gedaechtnis.verdichten(conn, args.chat, verdichter, schwelle,
+                                              _einbetter())
+        except RuntimeError as exc:
+            print(f"FEHLER: {exc}")
+            return 1
+        conn.commit()
+    finally:
+        conn.close()
+    print(f"[OK] {ergebnis['verdichtet']} von {ergebnis['gruppen']} Gruppe(n) verdichtet "
+          f"({ergebnis['rufe']} Modellaufruf(e)) — alte Fakten stehen als 'ersetzt' in der "
+          f"Datenbank, nichts gelöscht")
+    if ergebnis["verdichtet"] < ergebnis["gruppen"]:
+        print("     verworfene Antworten (leer, zu lang oder unverändert) ändern nichts")
+    return 0
 
 
 def cmd_chats(args) -> int:
@@ -578,12 +645,18 @@ def bauen() -> argparse.ArgumentParser:
     b.set_defaults(funktion=cmd_backend)
 
     m = unter.add_parser("memory", help="Gedächtnis ansehen und korrigieren")
-    m.add_argument("aktion", nargs="?", choices=["list", "search", "add", "forget"])
+    m.add_argument("aktion", nargs="?",
+                   choices=["list", "search", "add", "forget", "verdichten"])
     m.add_argument("text", nargs="*")
     m.add_argument("--chat", "-c", default="cli")
     m.add_argument("--id", type=int)
     m.add_argument("--global", dest="global_", action="store_true",
                    help="Fakt gilt in allen Chats")
+    m.add_argument("--schwelle", type=int, default=0,
+                   help="Verdichten erst ab so vielen aktiven Fakten (Standard: 50)")
+    m.add_argument("--trocken", action="store_true",
+                   help="Verdichten nur zeigen, kein Modellaufruf")
+    m.add_argument("--backend", help="Backend für das Verdichten (Standard: das eingestellte)")
     m.set_defaults(funktion=cmd_memory)
 
     ch = unter.add_parser("chats", help="Chats ansehen und löschen")

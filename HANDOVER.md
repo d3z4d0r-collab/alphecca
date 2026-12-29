@@ -1,4 +1,4 @@
-# Übergabe: Stand 1.1.2 (2026-12-26)
+# Übergabe: Stand 1.1.3 (2026-12-29)
 
 Dieses Dokument ist der Einstieg für den pflegenden Agenten. Es beschreibt **nicht**, wie das
 Projekt gebaut ist (das steht im README und in `PFLEGE.md`), sondern **wo es steht**, was belegt ist
@@ -53,11 +53,11 @@ Was wirklich kaputt war:
 
 | | |
 |---|---|
-| Version | **1.1.2** (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch ohne lesbare `backends.json` (Issue #56, PR #57); davor 1.1.1 (Präferenz-Widersprüche lösen auf, Issue #43 Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
-| Commit / Tag | `a29df4f` / `v1.1.2` (1.1.1 war `ed5cc9a` / `v1.1.1`; 1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
-| Exe | `alphecca.exe`, 10.772.068 B, `sha256 fc091b029132f28d6115a4538130ed0b481495a5d13a7dc39e1153073c5b03cd` |
-| Zip | `alphecca-1.1.2.zip`, 158.442 B, `sha256 d96e87f0726d910cb4d05a4621c343a0b2c6b74bc7fa2918e6ae0d24c6918a29` |
-| Tests | **216**, grün im Release-Lauf (`Ran 216 tests in 121.415s`, windows-latest, Python 3.13.17) |
+| Version | **1.1.3** (29.12.2026) — `alphecca memory verdichten` fasst Fakten derselben Art zu einer Zeile zusammen: nur auf Befehl, ab 50 aktiven Fakten, ein Modellaufruf je Gruppe, ersetzte Zeilen bleiben im Audit (Stufe 2 aus Issue #43, PR #60); davor 1.1.2 (26.12.2026) — `doctor` zeigt System, Datenordner und Gedächtnis auch ohne lesbare `backends.json` (Issue #56, PR #57); davor 1.1.1 (Präferenz-Widersprüche lösen auf, Issue #43 Teil 1); davor 1.1.0 (funktionale Slots Name/Alter/Wohnort/Beruf mit `status='ersetzt'` statt Widerspruch, Issue #40); davor 1.0.2 (Beispieldaten), 1.0.1 (Beschreibung), 1.0.0 (Umbenennung altair → alphecca); davor `altair-agent` 0.13.0 |
+| Commit / Tag | `MERGE-COMMIT-EINTRAGEN` / `v1.1.3` (1.1.2 war `a29df4f` / `v1.1.2`; 1.1.1 war `ed5cc9a` / `v1.1.1`; 1.1.0 war `fe2c2f6` / `v1.1.0`; 1.0.2 war `58b0e22` / `v1.0.2`; 1.0.1 war `6b033a0` / `v1.0.1`; 1.0.0 war `9f35143` / `v1.0.0`; 0.13.0 war `6b59d42` / `v0.13.0` bei altair-agent) |
+| Exe | `alphecca.exe`, `NACH DEM RELEASE AUS DEM ASSET` B, `sha256 NACH DEM RELEASE` |
+| Zip | `alphecca-1.1.3.zip`, `NACH DEM RELEASE` B, `sha256 NACH DEM RELEASE` |
+| Tests | **227** (lokaler Lauf vor dem Release: `Ran 227 tests in 56.532s`, Linux/Python 3.14) — CI-Zahl aus dem Release-Lauf wird hier nachgetragen |
 | PyPI | **`alphecca` 1.1.2 veröffentlicht** (26.12.2026) — `pip install alphecca`; Release-Lauf `51970403200`, beide Jobs grün (`bauen`, `pypi`); Token als Repo-Secret `PYPI_API_TOKEN` (nicht im Repo); `altair-agent` endet bei 0.13.0 |
 | `master` nach dem Release | Bis 26.12.2026 trug `master` nach `v1.1.1` nur Dokumentation und Tests (`HANDOVER.md`, `README.md` #49/#52/#54; `git diff --stat v1.1.1..HEAD -- alphecca ':!alphecca/tests'` war leer); 1.1.2 ist dort die erste Code-Änderung (`doctor.py`). Maßstab bleibt `git diff --stat v1.1.2..HEAD`: **Verhaltensänderungen in `alphecca/` (ohne `alphecca/tests/`) ⇒ Release fällig**; `*.md`/`.gitignore` ⇒ nicht; reine **Test**-Ergänzungen ändern das Zip (Tests liegen mit im Paket, aktuell **51 Dateien**), aber kein Verhalten ⇒ **kein Release**; der nächste Release nimmt sie automatisch mit. **Kein HEAD-Hash in dieser Zeile** (er ist mit dem nächsten Commit wieder falsch) |
 
@@ -88,6 +88,34 @@ zeigte kurz nach dem Upload noch `1.1.0` als `info.version` (Cache), während `/
 Dateien schon da waren — beim Prüfen die versionsspezifische URL nehmen.
 `GET https://pypi.org/pypi/altair-agent/json` → letzte Fassung 0.13.0, `info.description` trägt den
 Umbenennungshinweis.
+
+## Was 1.1.3 gebracht hat (29.12.2026)
+
+**Fakten einer Art werden zu einer Zeile verdichtet — auf Befehl** (Issue #43, Teil 2, PR #60).
+Der offene Rest aus #43: ab einer gewissen Zahl stapelte der Gedächtnisblock Vorliebe an Vorliebe
+(„Essen/Trinken: …" zehnmal). Neu ist `alphecca memory verdichten`:
+
+| Teil | Verhalten |
+|---|---|
+| Auslöser | nur der Befehl — im Routinebetrieb und in der Chat-Schleife fällt kein Aufruf an (Vorgabe des Eigentümers, 19.12.2026) |
+| Schwelle | Standard 50 aktive Fakten, `--schwelle N` ändert sie; darunter wird `verdichter` **nicht** gerufen (Test: `test_unter_der_schwelle_kein_modellaufruf`) |
+| Gruppen | aktive Fakten mit Kategorie-Präfix, je Art ab zwei Fakten; Einzelfakten bleiben in Ruhe |
+| Aufrufe | einer je Gruppe (`Chat.einmal`, ohne Verlauf, ohne Werkzeuge, `temperature 0`) |
+| Audit | alte Zeilen `status='ersetzt'` + `ersetzt_durch` — kein `DELETE`, wie bei 1.1.1 |
+| Verwerfen | leere, zu lange (>500 Zeichen) oder wortgleiche Antworten ändern nichts (ein Fakt darf nicht verschwinden, ohne dass etwas dazukommt) |
+| Ohne Backend | der Befehl sagt, was fehlt, und endet mit Code 2 — das Gedächtnis bleibt, wie es ist |
+
+**Reproduziert vor dem Fix** (Tests, die 1.1.3 beschreiben, gegen `alphecca/*` aus `748539f` in
+`git stash`): `Ran 11 tests — FAILED (errors=11)`, u. a.
+`AttributeError: module 'alphecca.gedaechtnis' has no attribute 'verdichten'`; für die
+CLI-Tests kennt `argparse` die Aktion `verdichten` noch nicht. Danach `Ran 227 tests … OK`,
+`[SAUBER] 51 Dateien geprüft, kein Fund`.
+
+**Belegt, nicht behauptet:** der Weg CLI → `Chat.einmal` → HTTP → Datenbank → Block läuft gegen
+einen **nachgebauten** Server (`test_verdichten_gegen_ein_nachgebautes_backend`: ein POST, Prompt
+enthält alle drei Notizen, danach drei `ersetzt` + eine aktive Zeile, Block zeigt die neue Zeile,
+vier Zeilen in der Tabelle — also kein `DELETE`). **Nicht gemessen:** wie gut die Zeilen eines
+echten Modells sind; ein echtes Backend lief für diesen Befehl nie.
 
 ## Was 1.1.2 gebracht hat (26.12.2026)
 
@@ -340,6 +368,10 @@ Ein Tag ist damit ein **leichtgewichtiger** Tag (kein annotiertes Objekt) — f�
 
 ## Offen (ehrlich, mit Grund)
 
+- **Verdichten per Modell (`alphecca memory verdichten`) ist nur gegen einen nachgebauten Server
+  belegt.** Die Kette (CLI → HTTP → Datenbank → Block) läuft und verliert nichts, das nicht
+  `ersetzt` wird — wie gut die zusammengefassten Zeilen eines echten Modells sind, ist **nicht**
+  gemessen. Nicht als „verdichtet sauber" verkaufen.
 - **ComfyUI ist nur gegen einen nachgebauten Server getestet.** Auf dem Rig des Eigentümers läuft
   keine ComfyUI; ein echter Render ist nicht belegt. Nicht als „geht" verkaufen.
 - **Telegram-Bridge lief nie mit einem echten Bot-Token.** Ein Token = ein Poller; ein Test läuft in
@@ -392,11 +424,13 @@ Ein Issue mit einem echten Nutzerbericht ist mehr wert als ein neues Feature. Oh
 `alphecca doctor` und der Erststart-Pfad (Adresse oder Key im Chat) sind die Stellen, an denen
 Tester hängen bleiben — dort zuerst nachschärfen.
 
-**#43 „Präferenz-Widersprüche" ist mit 1.1.1 zur Hälfte erledigt** — Präferenz-Konflikte lösen auf
-(Teil 1, PR #45, oben belegt). Offen bleibt **Teil 2, Stufe 2 (Verdichten mehrerer Fakten zu einem
-Slot per Modell)**: das kostet Tokens pro Turn und braucht ein Backend. Vorgabe des Eigentümers
-(19.12.2026): **kein LLM-Aufruf im Routinebetrieb** — Verdichten nur auf Befehl, und erst ab einer
-Größe, ab der es sich lohnt (>50 Fakten). Das Issue bleibt dafür offen.
+**#43 ist damit erledigt** — Teil 1 (Präferenz-Widersprüche, PR #45) mit 1.1.1, Teil 2 (Verdichten
+per Modell, PR #60) mit 1.1.3. Offen bleibt dort nur die Frage, ob ein echtes Modell brauchbare
+Zeilen liefert: dafür braucht es einen Lauf gegen ein echtes Backend, nicht mehr Code.
+
+**Offene Issues gibt es nach diesem Release nicht mehr.** Ohne neue Meldung sind `alphecca doctor`
+und der Erststart-Pfad (Adresse oder Key im Chat) weiter die Stellen, an denen Tester hängen
+bleiben — dort zuerst nachschärfen, aber nur mit einer bestätigten Meldung.
 
 **#13 „Vision einlösen" ist erledigt** — Issue am 18.12.2026 als `completed` geschlossen, Vision
 ging als Eingabe mit **0.12.0** live (`alphecca/vision.py`, `@bild:`-Marker, Dashboard-Upload,
